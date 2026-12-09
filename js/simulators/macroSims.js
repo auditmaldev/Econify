@@ -170,7 +170,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'amplitude', label: 'Cycle Volatility (Amplitude)', min: 6, max: 26, step: 1 },
       { type: 'slider', key: 'growthSlope', label: 'Long-Run Growth Trend', min: 0.15, max: 0.55, step: 0.05 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -194,7 +194,10 @@ export const MACRO_SIMS = {
         ? (gap > 0 ? 'Peak' : 'Trough')
         : (deriv > st.growthSlope ? 'Expansion' : 'Contraction / Recession');
 
-      p.drawPoint(st.timePos, yAct, { color: gap >= 0 ? p.c.green : p.c.supply, xLabel: 'T*', yLabel: 'Y' });
+      p.drawPoint(st.timePos, yAct, {
+        color: gap >= 0 ? p.c.green : p.c.supply, xLabel: 'T*', yLabel: 'Y',
+        draggable: true, onDrag: (nx) => setState({ timePos: Math.round(Math.max(5, Math.min(95, nx))) })
+      });
       p.drawPoint(st.timePos, yPot, { color: p.c.lras, r: 4, dropX: false, dropY: true, yLabel: 'Yf' });
 
       container.innerHTML = '';
@@ -250,7 +253,7 @@ export const MACRO_SIMS = {
         setState({ srasShift: target });
       }}
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -282,7 +285,14 @@ export const MACRO_SIMS = {
       p.drawVertical(yf, { color: p.c.lras, width: 3, label: lbl.lras, axisLabel: 'Yf' });
       p.drawFunction(curAD, { color: p.c.demand, label: st.adShift ? `${lbl.ad}₂` : lbl.ad });
       p.drawFunction(curSRAS, { color: p.c.sras, label: st.srasShift ? `${lbl.sras}₂` : lbl.sras });
-      p.drawPoint(y1, pl1, { color: p.c.text, xLabel: Math.abs(gap) < 1.5 ? '' : 'Y₁', yLabel: 'PL₁' });
+      p.drawPoint(y1, pl1, {
+        color: p.c.text, xLabel: Math.abs(gap) < 1.5 ? '' : 'Y₁', yLabel: 'PL₁',
+        draggable: true, onDrag: (nx, ny) => {
+          const newAd = Math.max(-28, Math.min(28, Math.round(nx + ny - 100)));
+          const newSras = Math.max(-28, Math.min(28, Math.round(nx - ny)));
+          setState({ adShift: newAd, srasShift: newSras });
+        }
+      });
 
       const spendMult = 1 / (1 - st.mpc);
       const taxMult = -st.mpc / (1 - st.mpc);
@@ -427,7 +437,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'mdShift', label: 'Shift Money Demand (MD)', min: -22, max: 22, step: 2 },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original Baseline Curves' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -448,7 +458,10 @@ export const MACRO_SIMS = {
       p.drawFunction(curMD, { from: Math.max(8, 12 + st.mdShift), to: 96, color: p.c.demand, width: 3, label: st.mdShift ? `${lbl.md}₂` : lbl.md });
 
       const iRate = curMD(st.msPos);
-      p.drawPoint(st.msPos, iRate, { color: p.c.text, dropX: false, dropY: true, yLabel: `i=${r1(iRate)}%` });
+      p.drawPoint(st.msPos, iRate, {
+        color: p.c.text, dropX: false, dropY: true, yLabel: `i=${r1(iRate)}%`,
+        draggable: true, onDrag: (nx) => setState({ msPos: Math.round(Math.max(22, Math.min(82, nx))) })
+      });
 
       container.innerHTML = '';
       container.appendChild(g.svg);
@@ -493,7 +506,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'iorRate', label: 'Interest on Reserves (IOR %)', min: 0.5, max: 6.5, step: 0.25 },
       { type: 'slider', key: 'discountRate', label: 'Discount Rate (Upper Bound %)', min: 3.0, max: 9.0, step: 0.25 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -516,7 +529,18 @@ export const MACRO_SIMS = {
       p.drawVertical(st.srPos, { color: p.c.supply, width: 3, label: lbl.sr, axisLabel: 'QR' });
 
       const pr = drFn(st.srPos);
-      p.drawPoint(st.srPos, pr, { color: p.c.text, dropX: false, dropY: true, yLabel: `PR=${r2(pr)}%` });
+      p.drawPoint(st.srPos, pr, {
+        color: p.c.text, dropX: false, dropY: true, yLabel: `PR=${r2(pr)}%`,
+        draggable: true, onDrag: (nx, ny) => {
+          const newSr = Math.round(Math.max(20, Math.min(90, nx)));
+          if (newSr >= 52) {
+            const newIor = Math.round(Math.max(0.5, Math.min(6.5, ny)) * 4) / 4;
+            setState({ srPos: newSr, iorRate: newIor });
+          } else {
+            setState({ srPos: newSr });
+          }
+        }
+      });
 
       p.drawLabel(8, disc + 0.45, 'Discount Rate', { color: p.c.muted, size: 11, anchor: 'start' });
       p.drawLabel(72, ior - 0.55, 'Interest on Reserves (IOR)', { color: p.c.demand, size: 11 });
@@ -561,7 +585,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'sShift', label: 'Shift Supply of LF (SLF)', min: -26, max: 26, step: 2 },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original Baseline Curves' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -580,7 +604,14 @@ export const MACRO_SIMS = {
       p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.slf}₂` : lbl.slf });
 
       const eq = findIntersection(curD, curS, 0, 100) || { x: 50, y: 5 };
-      p.drawPoint(eq.x, eq.y, { color: p.c.text, xLabel: 'Q₁', yLabel: `r=${r1(eq.y)}%` });
+      p.drawPoint(eq.x, eq.y, {
+        color: p.c.text, xLabel: 'Q₁', yLabel: `r=${r1(eq.y)}%`,
+        draggable: true, onDrag: (nx, ny) => {
+          const newD = Math.max(-26, Math.min(26, Math.round(nx - (9.5 - ny) / 0.09)));
+          const newS = Math.max(-26, Math.min(26, Math.round(nx - (ny - 0.5) / 0.09)));
+          setState({ dShift: newD, sShift: newS });
+        }
+      });
 
       const crowdMsg = eq.y > 5.3 ? 'Higher r → Crowds Out Private Investment' : eq.y < 4.7 ? 'Lower r → Stimulates Private Investment' : 'Neutral Real Interest Rate';
       container.innerHTML = '';
@@ -623,7 +654,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'nru', label: 'Natural Rate of Unemployment (LRPC)', min: 3.5, max: 7.0, step: 0.25 },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original SRPC₁' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -641,7 +672,14 @@ export const MACRO_SIMS = {
       p.drawFunction(curSRPC, { from: 1.4, to: 9.4, color: p.c.demand, width: 3, label: st.srpcShift ? `${lbl.srpc}₂` : lbl.srpc });
 
       const inf = curSRPC(st.uPos);
-      p.drawPoint(st.uPos, inf, { color: p.c.supply, xLabel: `u=${r1(st.uPos)}%`, yLabel: `π=${r1(inf)}%`, tag: 'A' });
+      p.drawPoint(st.uPos, inf, {
+        color: p.c.supply, xLabel: `u=${r1(st.uPos)}%`, yLabel: `π=${r1(inf)}%`, tag: 'A',
+        draggable: true, onDrag: (nx, ny) => {
+          const newU = Math.round(Math.max(2.0, Math.min(9.0, nx)) * 5) / 5;
+          const newShift = Math.round(Math.max(-3.0, Math.min(3.5, ny - baseSRPC(newU))) * 4) / 4;
+          setState({ uPos: newU, srpcShift: newShift });
+        }
+      });
 
       const gap = st.uPos > st.nru + 0.15 ? 'Recessionary Gap (u > UN)' : st.uPos < st.nru - 0.15 ? 'Inflationary Gap (u < UN)' : 'Full Employment (u = UN)';
       container.innerHTML = '';
@@ -678,7 +716,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'capitalTech', label: 'Physical Capital / Human Capital / Tech', min: 0.7, max: 1.45, step: 0.05 },
       { type: 'slider', key: 'employment', label: 'Employment Level (L)', min: 10, max: 95, step: 5 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -694,7 +732,10 @@ export const MACRO_SIMS = {
 
       const gdp = curFn(st.employment);
       const prodPerWorker = gdp / st.employment;
-      p.drawPoint(st.employment, gdp, { color: p.c.text, xLabel: `L=${st.employment}`, yLabel: `Y=${r1(gdp)}` });
+      p.drawPoint(st.employment, gdp, {
+        color: p.c.text, xLabel: `L=${st.employment}`, yLabel: `Y=${r1(gdp)}`,
+        draggable: true, onDrag: (nx) => setState({ employment: Math.round(Math.max(10, Math.min(95, nx))) })
+      });
 
       container.innerHTML = '';
       container.appendChild(g.svg);
@@ -734,7 +775,7 @@ export const MACRO_SIMS = {
       { type: 'slider', key: 'sShift', label: 'Shift Supply of Currency (S)', min: -28, max: 28, step: 2 },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original Baseline Curves' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -753,7 +794,14 @@ export const MACRO_SIMS = {
       p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.s}₂` : lbl.s });
 
       const eq = findIntersection(curD, curS, 0, 100) || { x: 50, y: 1.1 };
-      p.drawPoint(eq.x, eq.y, { color: p.c.text, xLabel: 'Q₁', yLabel: `e=$${r2(eq.y)}` });
+      p.drawPoint(eq.x, eq.y, {
+        color: p.c.text, xLabel: 'Q₁', yLabel: `e=$${r2(eq.y)}`,
+        draggable: true, onDrag: (nx, ny) => {
+          const newD = Math.max(-28, Math.min(28, Math.round(nx - (1.6 - ny) / 0.01)));
+          const newS = Math.max(-28, Math.min(28, Math.round(nx - (ny - 0.6) / 0.01)));
+          setState({ dShift: newD, sShift: newS });
+        }
+      });
 
       const diff = eq.y - 1.1;
       const fxStatus = diff > 0.02 ? 'Euro Appreciates (USD Depreciates)' : diff < -0.02 ? 'Euro Depreciates (USD Appreciates)' : 'Baseline Exchange Rate';

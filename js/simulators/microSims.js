@@ -45,7 +45,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'pointY', label: 'Inspect Point A — Good Y', min: 5, max: 92, step: 1 },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original PPC₁' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -89,7 +89,11 @@ export const MICRO_SIMS = {
       }
 
       p.drawPoint(st.pointX, st.pointY, {
-        color: ptColor, r: 6, xLabel: `X=${st.pointX}`, yLabel: `Y=${st.pointY}`, tag: 'A'
+        color: ptColor, r: 6.5, xLabel: `X=${st.pointX}`, yLabel: `Y=${st.pointY}`, tag: 'A (Drag)',
+        draggable: true, onDrag: (nx, ny) => setState({
+          pointX: Math.round(Math.max(5, Math.min(92, nx))),
+          pointY: Math.round(Math.max(5, Math.min(92, ny)))
+        })
       });
 
       const oppCostX = curMy / curMx;
@@ -132,7 +136,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'diminishRate', label: 'Diminishing Rate', min: 2, max: 7, step: 0.5 },
       { type: 'slider', key: 'qty', label: 'Quantity Consumed (Q)', min: 1, max: 10, step: 1 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const muFn = (q) => st.initMU - st.diminishRate * q;
       const tuFn = (q) => st.initMU * q - 0.5 * st.diminishRate * q * q;
@@ -150,7 +154,10 @@ export const MICRO_SIMS = {
 
       const curTU = tuFn(st.qty);
       const curMU = muFn(st.qty);
-      p.drawPoint(st.qty, curTU, { color: p.c.demand, dropX: true, dropY: true, xLabel: `Q=${st.qty}`, yLabel: `TU=${r1(curTU)}` });
+      p.drawPoint(st.qty, curTU, {
+        color: p.c.demand, dropX: true, dropY: true, xLabel: `Q=${st.qty}`, yLabel: `TU=${r1(curTU)}`,
+        draggable: true, onDrag: (nx) => setState({ qty: Math.round(Math.max(1, Math.min(10, nx))) })
+      });
       p.drawPoint(st.qty, curMU, { color: p.c.supply, dropX: false, dropY: true, yLabel: `MU=${r1(curMU)}` });
 
       container.innerHTML = '';
@@ -214,7 +221,7 @@ export const MICRO_SIMS = {
       { type: 'toggle', key: 'showSurplus', label: 'Shade CS, PS, Tax & DWL' },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original Baseline Curves' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -250,7 +257,14 @@ export const MICRO_SIMS = {
         }
         p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.demand}₂` : lbl.demand });
         p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.supply}₂` : lbl.supply });
-        p.drawPoint(qe, pe, { color: p.c.text, xLabel: 'Qe', yLabel: 'Pe' });
+        p.drawPoint(qe, pe, {
+          color: p.c.text, xLabel: 'Qe', yLabel: 'Pe',
+          draggable: true, onDrag: (nx, ny) => {
+            const newD = Math.max(-30, Math.min(30, Math.round(nx - 50 + (ny - 50) / st.dSlope)));
+            const newS = Math.max(-30, Math.min(30, Math.round(nx - 50 - (ny - 50) / st.sSlope)));
+            setState({ dShift: newD, sShift: newS });
+          }
+        });
 
         const cs = 0.5 * qe * Math.max(0, d0 - pe);
         const ps = 0.5 * qe * Math.max(0, pe - s0);
@@ -383,7 +397,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'tariff', label: 'Per-Unit Tariff (t)', min: 0, max: 25, step: 1 },
       { type: 'toggle', key: 'showShading', label: 'Shade CS, PS, Tariff Rev & DWL' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -424,7 +438,10 @@ export const MICRO_SIMS = {
         p.drawHorizontal(pt, { color: p.c.purple, label: 'Pw + t', axisLabel: 'Pt' });
       }
       p.drawPoint(qsT, pt, { color: p.c.supply, dropY: false, xLabel: 'Qs' });
-      p.drawPoint(qdT, pt, { color: p.c.demand, dropY: false, xLabel: 'Qd' });
+      p.drawPoint(qdT, pt, {
+        color: p.c.demand, dropY: false, xLabel: 'Qd',
+        draggable: true, onDrag: (_, ny) => setState({ worldPrice: Math.round(Math.max(15, Math.min(80, ny - (isImporter ? st.tariff : 0)))) })
+      });
 
       const imports = isImporter ? Math.max(0, qdT - qsT) : 0;
       const exports = !isImporter ? Math.max(0, qsW - qdW) : 0;
@@ -468,11 +485,9 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'workers', label: 'Workers Hired (L)', min: 1, max: 10, step: 0.5 },
       { type: 'slider', key: 'productivity', label: 'Technology / Capital Multiplier', min: 0.7, max: 1.4, step: 0.1 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const k = st.productivity;
-      // TP(L) = k * (6L^2 - 0.5L^3) -> MP = k * (12L - 1.5L^2), AP = k * (6L - 0.5L^2)
-      // MP peaks at L=4, MP=AP at L=6, MP=0 (TP max) at L=8
       const tp = (L) => k * (6 * L * L - 0.5 * L * L * L);
       const mp = (L) => k * (12 * L - 1.5 * L * L);
       const ap = (L) => (L <= 0 ? 0 : k * (6 * L - 0.5 * L * L));
@@ -489,7 +504,10 @@ export const MICRO_SIMS = {
       const curTP = tp(st.workers);
       const curMP = mp(st.workers);
       const curAP = ap(st.workers);
-      p.drawPoint(st.workers, curTP, { color: p.c.demand, dropX: true, dropY: false, xLabel: `L=${st.workers}` });
+      p.drawPoint(st.workers, curTP, {
+        color: p.c.demand, dropX: true, dropY: false, xLabel: `L=${st.workers}`,
+        draggable: true, onDrag: (nx) => setState({ workers: Math.round(Math.max(1, Math.min(10, nx)) * 2) / 2 })
+      });
       p.drawPoint(st.workers, curMP, { color: p.c.supply, dropX: false, dropY: false });
       p.drawPoint(st.workers, curAP, { color: p.c.green, dropX: false, dropY: false });
 
@@ -540,7 +558,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'wageFactor', label: 'Variable Input Cost Factor', min: 0.6, max: 1.6, step: 0.1 },
       { type: 'slider', key: 'qty', label: 'Inspect Output (Q)', min: 1, max: 10, step: 0.5 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const k = st.wageFactor;
       const tfc = st.fixedCost;
@@ -550,6 +568,7 @@ export const MICRO_SIMS = {
       const avc = (q) => k * (0.8 * q * q - 7 * q + 30);
       const afc = (q) => tfc / q;
       const atc = (q) => afc(q) + avc(q);
+      const dragQ = (nx) => setState({ qty: Math.round(Math.max(1, Math.min(10, nx)) * 2) / 2 });
 
       if (st.viewMode === 'per_unit') {
         const p = g.addPanel({
@@ -561,7 +580,7 @@ export const MICRO_SIMS = {
         p.drawFunction(avc, { from: 0.3, to: 10, color: p.c.avc, width: 2.6, label: lbl.avc });
         p.drawFunction(afc, { from: 1.1, to: 10, color: p.c.afc, width: 2, dashed: true, label: lbl.afc });
 
-        p.drawPoint(st.qty, mc(st.qty), { color: p.c.mc, dropX: true, dropY: false, xLabel: `Q=${st.qty}` });
+        p.drawPoint(st.qty, mc(st.qty), { color: p.c.mc, dropX: true, dropY: false, xLabel: `Q=${st.qty}`, draggable: true, onDrag: dragQ });
         p.drawPoint(st.qty, atc(st.qty), { color: p.c.atc, dropX: false, dropY: false });
         p.drawPoint(st.qty, avc(st.qty), { color: p.c.avc, dropX: false, dropY: false });
       } else {
@@ -572,7 +591,7 @@ export const MICRO_SIMS = {
         p.drawFunction(tc, { from: 0, to: 10, color: p.c.atc, width: 3, label: 'TC' });
         p.drawFunction(tvc, { from: 0, to: 10, color: p.c.avc, width: 2.8, label: 'TVC' });
         p.drawHorizontal(tfc, { color: p.c.afc, dashed: true, label: 'TFC' });
-        p.drawPoint(st.qty, tc(st.qty), { color: p.c.atc, dropX: true, dropY: true, xLabel: `Q=${st.qty}`, yLabel: `$${r1(tc(st.qty))}` });
+        p.drawPoint(st.qty, tc(st.qty), { color: p.c.atc, dropX: true, dropY: true, xLabel: `Q=${st.qty}`, yLabel: `$${r1(tc(st.qty))}`, draggable: true, onDrag: dragQ });
       }
 
       container.innerHTML = '';
@@ -611,7 +630,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'qty', label: 'Firm Scale / Output (Q)', min: 10, max: 90, step: 2 },
       { type: 'toggle', key: 'showSRATCs', label: 'Show Short-Run ATC Envelope' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -638,7 +657,10 @@ export const MICRO_SIMS = {
       p.drawLabel(80, 86, 'Diseconomies', { color: p.c.supply, size: 11.5 });
 
       const curC = lratc(st.qty);
-      p.drawPoint(st.qty, curC, { color: p.c.atc, xLabel: `Q=${st.qty}`, yLabel: `$${r1(curC)}` });
+      p.drawPoint(st.qty, curC, {
+        color: p.c.atc, xLabel: `Q=${st.qty}`, yLabel: `$${r1(curC)}`,
+        draggable: true, onDrag: (nx) => setState({ qty: Math.round(Math.max(10, Math.min(90, nx))) })
+      });
 
       const zone = st.qty < 40 ? 'Economies of Scale' : st.qty <= 60 ? 'Constant Returns to Scale' : 'Diseconomies of Scale';
       container.innerHTML = '';
@@ -684,27 +706,22 @@ export const MICRO_SIMS = {
         setState({ sShift: st.dShift });
       }}
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph(920, 470);
-      // Market Panel (Left)
       const pm = g.addPanel({
         x: 68, y: 52, w: 365, h: 350,
         title: lbl.titleMarket, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0, yMax: 100
       });
-      // Firm Panel (Right)
       const pf = g.addPanel({
         x: 508, y: 52, w: 365, h: 350,
         title: lbl.titleFirm, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 12, yMin: 0, yMax: 100
       });
 
-      // Firm costs: min ATC at q=6.0 -> ATC(6) = 46.7; min AVC at q=4.5 -> AVC(4.5) = 26.2
       const mc = (q) => 2.4 * q * q - 14 * q + 36;
       const avc = (q) => 0.8 * q * q - 7 * q + 36;
       const atc = (q) => 96 / q + avc(q);
-      const minATC = atc(6); // ~38.8? Let's compute exact: avc(6)=28.8-42+36=22.8; 96/6=16 -> 38.8. Let's check exact min ATC:
-      // Actually mc(6) = 86.4 - 84 + 36 = 38.4; atc(6) = 16 + 22.8 = 38.8 -> min ATC is ~38.8!
       const lrPrice = 38.8;
 
       const mD = (q) => lrPrice - (q - 50 - st.dShift);
@@ -714,7 +731,14 @@ export const MICRO_SIMS = {
 
       pm.drawFunction(mD, { color: pm.c.demand, label: 'D' });
       pm.drawFunction(mS, { color: pm.c.supply, label: 'S' });
-      pm.drawPoint(eq.x, price, { color: pm.c.text, xLabel: 'Qm', yLabel: 'Pm' });
+      pm.drawPoint(eq.x, price, {
+        color: pm.c.text, xLabel: 'Qm', yLabel: 'Pm',
+        draggable: true, onDrag: (nx, ny) => {
+          const newD = Math.max(-36, Math.min(32, Math.round(nx - 50 + (ny - lrPrice))));
+          const newS = Math.max(-30, Math.min(30, Math.round(nx - 50 - (ny - lrPrice))));
+          setState({ dShift: newD, sShift: newS });
+        }
+      });
 
       // Find firm profit-maximizing q where MC(q) = price (on rising branch q >= 3)
       const qOptObj = findIntersection(mc, () => price, 3.0, 11.5);
@@ -789,7 +813,7 @@ export const MICRO_SIMS = {
       { type: 'toggle', key: 'priceDiscrim', label: 'Perfect Price Discrimination (P = MC)' },
       { type: 'toggle', key: 'showShading', label: 'Shade Profit/Loss, CS & DWL' }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: st.priceDiscrim ? 'Perfectly Price-Discriminating Monopoly' : lbl.title,
@@ -813,18 +837,14 @@ export const MICRO_SIMS = {
 
       if (st.showShading) {
         if (st.priceDiscrim) {
-          // Total surplus captured as producer surplus/profit, zero CS, zero DWL
           const poly = [[0, MC(0.5)]];
           for (let q = 0; q <= qSoc; q += 4) poly.push([q, D(q)]);
           poly.push([qSoc, pSoc]);
           p.shadePolygon(poly, p.c.profitFill, 'Producer Surplus (No CS, No DWL)', p.c.green);
         } else {
-          // CS
           p.shadePolygon([[0, pm], [qm, pm], [0, Math.min(100, a)]], p.c.csFill, 'CS', p.c.demand);
-          // Profit/Loss
           const isProfit = pm >= atcm;
           p.shadePolygon([[0, atcm], [qm, atcm], [qm, pm], [0, pm]], isProfit ? p.c.profitFill : p.c.lossFill, isProfit ? 'Profit' : 'Loss', isProfit ? p.c.green : p.c.supply);
-          // DWL
           p.shadePolygon([[qm, eqM.y], [qm, pm], [qSoc, pSoc]], p.c.dwlFill, 'DWL', p.c.amber);
         }
       }
@@ -836,11 +856,12 @@ export const MICRO_SIMS = {
       p.drawFunction(MC, { from: 2, to: 90, color: p.c.mc, width: 3, label: lbl.mc });
       p.drawFunction(ATC, { from: 8, to: 90, color: p.c.atc, width: 2.6, label: lbl.atc });
 
+      const dragDemand = (_, ny) => setState({ dShift: Math.max(-20, Math.min(20, Math.round(ny + qm - 92))) });
       if (st.priceDiscrim) {
-        p.drawPoint(qSoc, pSoc, { color: p.c.green, xLabel: 'Qso', yLabel: 'P=MC' });
+        p.drawPoint(qSoc, pSoc, { color: p.c.green, xLabel: 'Qso', yLabel: 'P=MC', draggable: true, onDrag: dragDemand });
       } else {
         p.drawPoint(qm, eqM.y, { color: p.c.mc, r: 4, dropX: true, dropY: false, xLabel: 'Qm' });
-        p.drawPoint(qm, pm, { color: p.c.demand, dropX: false, dropY: true, yLabel: 'Pm' });
+        p.drawPoint(qm, pm, { color: p.c.demand, dropX: false, dropY: true, yLabel: 'Pm', draggable: true, onDrag: dragDemand });
         p.drawPoint(qm, atcm, { color: p.c.atc, r: 4, dropX: false, dropY: true, yLabel: 'ATC' });
         p.drawPoint(qSoc, pSoc, { color: p.c.green, r: 4.5, dropX: true, dropY: false, xLabel: 'Qso' });
       }
@@ -965,20 +986,15 @@ export const MICRO_SIMS = {
       { type: 'toggle', key: 'showExcessCap', label: 'Highlight Excess Capacity' },
       { type: 'action', label: 'Restore Long-Run Equilibrium →', onClick: (_, setState) => setState({ dShift: 0 }) }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0, yMax: 100, showTicks: true, tickStepX: 20, tickStepY: 20
       });
 
-      // Calibrated so at dShift=0, D is tangent to ATC at Qm=32:
-      // ATC(q) = 24 + 0.025*(q - 52)^2 -> min ATC = 24 at Q=52 (QminATC)
-      // At q=32: ATC(32) = 24 + 0.025*400 = 34; ATC'(32) = 0.05*(-20) = -1.0
-      // So D(q) = 66 - 1.0*q + dShift is exactly tangent to ATC at q=32 when dShift=0!
-      // And MR(q) = 66 - 2.0*q + dShift; at q=32, MR(32) = 2. Let's lift curves by +20 so MR=MC>0 cleanly.
       const ATC = (q) => 44 + 0.025 * Math.pow(q - 52, 2);
-      const MC = (q) => 44 + 0.025 * Math.pow(q - 52, 2) + q * 0.05 * (q - 52); // exact d(q*ATC)/dq
+      const MC = (q) => 44 + 0.025 * Math.pow(q - 52, 2) + q * 0.05 * (q - 52);
       const D = (q) => 86 + st.dShift - 1.0 * q;
       const MR = (q) => 86 + st.dShift - 2.0 * q;
 
@@ -998,7 +1014,10 @@ export const MICRO_SIMS = {
       p.drawFunction(MC, { from: 15, to: 72, color: p.c.mc, width: 3, label: 'MC' });
       p.drawFunction(ATC, { from: 12, to: 88, color: p.c.atc, width: 2.8, label: 'ATC' });
 
-      p.drawPoint(qm, pm, { color: p.c.demand, xLabel: 'Qm', yLabel: 'Pm' });
+      p.drawPoint(qm, pm, {
+        color: p.c.demand, xLabel: 'Qm', yLabel: 'Pm',
+        draggable: true, onDrag: (_, ny) => setState({ dShift: Math.max(-16, Math.min(18, Math.round(ny + qm - 86))) })
+      });
       p.drawPoint(qMinATC, ATC(qMinATC), { color: p.c.green, r: 4.5, dropX: true, dropY: false, xLabel: 'QminATC' });
 
       if (st.showExcessCap && qMinATC > qm) {
@@ -1168,7 +1187,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'sShift', label: 'Shift Market Labor Supply', min: -25, max: 25, step: 2 },
       { type: 'slider', key: 'mrpShift', label: 'Shift Firm MRP (MP × MR)', min: -20, max: 25, step: 2 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph(920, 470);
       const pm = g.addPanel({
         x: 68, y: 52, w: 365, h: 350,
@@ -1188,7 +1207,14 @@ export const MICRO_SIMS = {
 
       pm.drawFunction(mD, { color: pm.c.demand, label: 'DL' });
       pm.drawFunction(mS, { color: pm.c.supply, label: 'SL' });
-      pm.drawPoint(eq.x, wage, { color: pm.c.text, xLabel: 'Qm', yLabel: 'Wm' });
+      pm.drawPoint(eq.x, wage, {
+        color: pm.c.text, xLabel: 'Qm', yLabel: 'Wm',
+        draggable: true, onDrag: (nx, ny) => {
+          const newD = Math.max(-25, Math.min(25, Math.round(ny + 0.9 * nx - 95)));
+          const newS = Math.max(-25, Math.min(25, Math.round(5 + 0.9 * nx - ny)));
+          setState({ dShift: newD, sShift: newS });
+        }
+      });
 
       const mrp = (q) => 90 + st.mrpShift - 0.95 * q;
       const qf = Math.max(0, Math.min(95, (90 + st.mrpShift - wage) / 0.95));

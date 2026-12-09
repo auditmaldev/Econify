@@ -280,6 +280,20 @@ export class EconGraph {
     gRoot.appendChild(gOverlay);
     this.svg.appendChild(gRoot);
 
+    const crispText = (parent, attrs, text) => {
+      parent.appendChild(svgEl('text', {
+        'paint-order': 'stroke',
+        stroke: c.bg,
+        'stroke-width': 4.5,
+        'stroke-linejoin': 'round',
+        ...attrs
+      }, text));
+    };
+
+    const svgNode = this.svg;
+    const invX = (px) => xMin + ((px - x) / w) * (xMax - xMin);
+    const invY = (py) => yMin + ((y + h - py) / h) * (yMax - yMin);
+
     const panel = {
       x, y, w, h, xMin, xMax, yMin, yMax, sx, sy, c,
 
@@ -290,11 +304,11 @@ export class EconGraph {
         if (label) {
           const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
           const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: sx(cx), y: sy(cy) + 4,
             fill: labelColor || c.text,
             'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle'
-          }, label));
+          }, label);
         }
       },
 
@@ -344,13 +358,13 @@ export class EconGraph {
             ly = sy(firstVisible[1]) + labelDy;
           } else if (lastVisible) {
             lx = Math.min(x + w - 4, sx(lastVisible[0]) + labelDx);
-            ly = Math.max(y + 14, Math.min(y + h - 8, sy(lastVisible[1]) + labelDy));
+            ly = Math.max(y + 16, Math.min(y + h - 10, sy(lastVisible[1]) + labelDy));
           }
           if (lx !== undefined) {
-            gOverlay.appendChild(svgEl('text', {
+            crispText(gOverlay, {
               x: lx, y: ly,
               fill: color, 'font-size': 13.5, 'font-weight': 800
-            }, label));
+            }, label);
           }
         }
       },
@@ -365,11 +379,11 @@ export class EconGraph {
         }));
         if (label) {
           const last = pts[pts.length - 1];
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: Math.min(x + w + 4, sx(last[0]) + labelDx),
-            y: Math.max(y + 14, Math.min(y + h - 6, sy(last[1]) + labelDy)),
+            y: Math.max(y + 16, Math.min(y + h - 8, sy(last[1]) + labelDy)),
             fill: color, 'font-size': 13.5, 'font-weight': 800
-          }, label));
+          }, label);
         }
       },
 
@@ -381,16 +395,16 @@ export class EconGraph {
           'stroke-dasharray': dashed ? '6,5' : null
         }));
         if (label) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: px, y: y - 4,
             fill: color, 'font-size': 13, 'font-weight': 800, 'text-anchor': 'middle'
-          }, label));
+          }, label);
         }
         if (axisLabel) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: px, y: y + h + 16,
-            fill: color, 'font-size': 12.5, 'font-weight': 700, 'text-anchor': 'middle'
-          }, axisLabel));
+            fill: c.axisX, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
+          }, axisLabel);
         }
       },
 
@@ -402,29 +416,31 @@ export class EconGraph {
           'stroke-dasharray': dashed ? '6,5' : null
         }));
         if (label) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: sx(toX) + 6, y: py + 4,
             fill: color, 'font-size': 12.5, 'font-weight': 800
-          }, label));
+          }, label);
         }
         if (axisLabel) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: x - 7, y: py + 4,
-            fill: color, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'end'
-          }, axisLabel));
+            fill: c.axisY, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'end'
+          }, axisLabel);
         }
       },
 
       drawPoint(vx, vy, {
         color = c.text,
-        r = 5,
+        r = 5.5,
         dropX = true,
         dropY = true,
         xLabel = '',
         yLabel = '',
         tag = '',
-        tagDx = 8,
-        tagDy = -8
+        tagDx = 10,
+        tagDy = -10,
+        draggable = false,
+        onDrag = null
       } = {}) {
         if (vx < xMin || vx > xMax || vy < yMin || vy > yMax) return;
         const px = sx(vx);
@@ -432,35 +448,94 @@ export class EconGraph {
         if (dropX) {
           gOverlay.appendChild(svgEl('line', {
             x1: px, y1: py, x2: px, y2: y + h,
-            stroke: c.muted, 'stroke-width': 1.4, 'stroke-dasharray': '5,4'
+            stroke: c.axisX, 'stroke-width': 1.4, 'stroke-dasharray': '5,4', opacity: 0.78
           }));
         }
         if (dropY) {
           gOverlay.appendChild(svgEl('line', {
             x1: x, y1: py, x2: px, y2: py,
-            stroke: c.muted, 'stroke-width': 1.4, 'stroke-dasharray': '5,4'
+            stroke: c.axisY, 'stroke-width': 1.4, 'stroke-dasharray': '5,4', opacity: 0.78
           }));
         }
-        gOverlay.appendChild(svgEl('circle', {
-          cx: px, cy: py, r, fill: color, stroke: c.bg, 'stroke-width': 2
+
+        const isDrag = Boolean(draggable && typeof onDrag === 'function');
+        const ptGroup = svgEl('g', isDrag ? { class: 'draggable-point', style: 'cursor: grab;' } : {});
+
+        if (isDrag) {
+          ptGroup.appendChild(svgEl('circle', {
+            cx: px, cy: py, r: r + 6,
+            fill: color, 'fill-opacity': 0.16, stroke: color, 'stroke-width': 1.2, 'stroke-dasharray': '3,2'
+          }));
+          ptGroup.appendChild(svgEl('circle', {
+            cx: px, cy: py, r: 16, fill: 'transparent'
+          }));
+        }
+
+        ptGroup.appendChild(svgEl('circle', {
+          cx: px, cy: py, r: isDrag ? Math.max(6, r) : r,
+          fill: color, stroke: c.bg, 'stroke-width': 2.2
         }));
+        gOverlay.appendChild(ptGroup);
+
+        if (isDrag) {
+          const getDataCoords = (ev) => {
+            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            const pt = svgNode.createSVGPoint();
+            pt.x = clientX;
+            pt.y = clientY;
+            const ctm = svgNode.getScreenCTM();
+            if (!ctm) return { vx, vy };
+            const local = pt.matrixTransform(ctm.inverse());
+            return {
+              vx: Math.max(xMin, Math.min(xMax, invX(local.x))),
+              vy: Math.max(yMin, Math.min(yMax, invY(local.y)))
+            };
+          };
+
+          const startDrag = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            document.body.style.cursor = 'grabbing';
+            const move = (mEv) => {
+              mEv.preventDefault();
+              const { vx: nx, vy: ny } = getDataCoords(mEv);
+              onDrag(nx, ny);
+            };
+            const end = () => {
+              document.body.style.cursor = '';
+              window.removeEventListener('mousemove', move);
+              window.removeEventListener('mouseup', end);
+              window.removeEventListener('touchmove', move);
+              window.removeEventListener('touchend', end);
+            };
+            window.addEventListener('mousemove', move);
+            window.addEventListener('mouseup', end);
+            window.addEventListener('touchmove', move, { passive: false });
+            window.addEventListener('touchend', end);
+          };
+
+          ptGroup.addEventListener('mousedown', startDrag);
+          ptGroup.addEventListener('touchstart', startDrag, { passive: false });
+        }
+
         if (xLabel) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: px, y: y + h + 16,
-            fill: color, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
-          }, xLabel));
+            fill: c.axisX, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
+          }, xLabel);
         }
         if (yLabel) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: x - 7, y: py + 4,
-            fill: color, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'end'
-          }, yLabel));
+            fill: c.axisY, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'end'
+          }, yLabel);
         }
         if (tag) {
-          gOverlay.appendChild(svgEl('text', {
+          crispText(gOverlay, {
             x: px + tagDx, y: py + tagDy,
-            fill: color, 'font-size': 12.5, 'font-weight': 800
-          }, tag));
+            fill: color, 'font-size': 13, 'font-weight': 800
+          }, tag);
         }
       },
 
@@ -476,10 +551,10 @@ export class EconGraph {
       },
 
       drawLabel(vx, vy, text, { color = c.text, size = 12, weight = 700, anchor = 'middle' } = {}) {
-        gOverlay.appendChild(svgEl('text', {
+        crispText(gOverlay, {
           x: sx(vx), y: sy(vy),
           fill: color, 'font-size': size, 'font-weight': weight, 'text-anchor': anchor
-        }, text));
+        }, text);
       }
     };
 

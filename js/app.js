@@ -176,7 +176,7 @@ function renderSidebar() {
   });
 }
 
-function selectTopic(courseId, unitId, topicCode) {
+function selectTopic(courseId, unitId, topicCode, updateHash = true) {
   state.courseId = courseId;
   state.unitId = unitId;
   state.topicCode = topicCode;
@@ -186,6 +186,10 @@ function selectTopic(courseId, unitId, topicCode) {
   state.simId = sim.id;
   state.simState = { ...sim.defaultState, ...(topic.preset || {}) };
   state.customLabels = { ...sim.defaultLabels };
+
+  if (updateHash) {
+    history.replaceState(null, '', `#model/${sim.id}`);
+  }
 
   // Update breadcrumbs
   elCrumbCourse.textContent = course.name;
@@ -501,10 +505,11 @@ function renderCmdResults(query) {
 
 function pickCmdItem(item) {
   closeCmdModal();
+  showWorkspace();
   document.querySelectorAll('.course-tab').forEach((t) => {
     t.classList.toggle('active', t.dataset.course === item.courseId);
   });
-  selectTopic(item.courseId, item.unitId, item.topicCode);
+  selectTopic(item.courseId, item.unitId, item.topicCode, true);
 }
 
 function openCmdModal() {
@@ -570,7 +575,165 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+/* ================================================================
+ * HOMEPAGE DIRECTORY & HASH ROUTING (#home, #model/<simId>)
+ * ================================================================ */
+const elHomeView = document.getElementById('home-view');
+const elWorkspaceView = document.getElementById('workspace-view');
+const elHomeGrid = document.getElementById('home-models-grid');
+const elHomeSearch = document.getElementById('home-search-input');
+let homeFilter = 'all';
+
+// Build deduplicated directory of all 26 models with their primary course, unit, topic & sub-link
+const MODEL_DIRECTORY = [];
+const seenSimIds = new Set();
+for (const [simId, sim] of Object.entries(ALL_SIMS)) {
+  if (seenSimIds.has(simId)) continue;
+  seenSimIds.add(simId);
+  const isMacro = Boolean(MACRO_SIMS[simId]);
+  const courseId = isMacro ? 'macro' : 'micro';
+  // Find primary matching topic in that course
+  let matchedUnit = CURRICULUM[courseId].units[0];
+  let matchedTopic = matchedUnit.topics[0];
+  const topicTags = [];
+  for (const u of CURRICULUM[courseId].units) {
+    for (const t of u.topics) {
+      if (t.sim === simId) {
+        if (topicTags.length === 0) {
+          matchedUnit = u;
+          matchedTopic = t;
+        }
+        topicTags.push(t.code);
+      }
+    }
+  }
+  const title = sim.defaultLabels?.title || sim.defaultLabels?.titleMarket || matchedTopic.title;
+  const haystack = [
+    title, simId, courseId, matchedUnit.number, matchedUnit.title,
+    matchedTopic.title, matchedTopic.notes, SIM_ALIASES[simId] || '', topicTags.join(' ')
+  ].join(' ').toLowerCase();
+
+  MODEL_DIRECTORY.push({
+    simId,
+    courseId,
+    courseName: isMacro ? 'AP Macro' : 'AP Micro',
+    unitId: matchedUnit.id,
+    unitLabel: matchedUnit.number,
+    topicCode: matchedTopic.code,
+    title,
+    desc: matchedTopic.notes,
+    topicsLabel: topicTags.length ? `Topics ${topicTags.slice(0, 4).join(', ')}` : matchedUnit.number,
+    sublink: `#model/${simId}`,
+    haystack
+  });
+}
+
+function renderHomeGrid() {
+  const tokens = (elHomeSearch.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const items = MODEL_DIRECTORY.filter((m) => {
+    if (homeFilter !== 'all' && m.courseId !== homeFilter) return false;
+    if (!tokens.length) return true;
+    return tokens.every((tk) => m.haystack.includes(tk));
+  });
+
+  if (!items.length) {
+    elHomeGrid.innerHTML = '<div class="cmd-empty" style="grid-column:1/-1">No models match your search. Try "CFM", "AD-AS", "Phillips", "Nash", or "Supply".</div>';
+    return;
+  }
+
+  elHomeGrid.innerHTML = items.map((m) => `
+    <a class="model-card" href="${m.sublink}">
+      <div class="model-card-top">
+        <span class="badge badge-course ${m.courseId === 'macro' ? 'macro' : ''}">${m.courseName}</span>
+        <span style="font-size:11px;font-weight:700;color:var(--text-faint)">${m.topicsLabel}</span>
+      </div>
+      <div class="model-card-title">${m.title}</div>
+      <div class="model-card-desc">${m.desc}</div>
+      <div class="model-card-footer">
+        <span>/${m.sublink}</span>
+        <span class="model-card-arrow">Open →</span>
+      </div>
+    </a>
+  `).join('');
+}
+
+function showHome() {
+  elHomeView.classList.remove('hidden');
+  elWorkspaceView.classList.add('hidden');
+  renderHomeGrid();
+}
+
+function showWorkspace() {
+  elHomeView.classList.add('hidden');
+  elWorkspaceView.classList.remove('hidden');
+  setTimeout(() => whiteboard.resize(), 40);
+}
+
+function handleRoute() {
+  const hash = (window.location.hash || '#home').replace(/^#/, '');
+  if (!hash || hash === 'home') {
+    showHome();
+    return;
+  }
+  if (hash.startsWith('model/')) {
+    const simId = hash.slice('model/'.length);
+    const entry = MODEL_DIRECTORY.find((m) => m.simId === simId);
+    if (entry) {
+      document.querySelectorAll('.course-tab').forEach((t) => {
+        t.classList.toggle('active', t.dataset.course === entry.courseId);
+      });
+      showWorkspace();
+      selectTopic(entry.courseId, entry.unitId, entry.topicCode, false);
+      return;
+    }
+  }
+  if (hash.startsWith('topic/')) {
+    const parts = hash.split('/');
+    const cId = parts[1];
+    const tCode = parts[2];
+    if (CURRICULUM[cId]) {
+      for (const u of CURRICULUM[cId].units) {
+        if (u.topics.some((t) => t.code === tCode)) {
+          document.querySelectorAll('.course-tab').forEach((t) => {
+            t.classList.toggle('active', t.dataset.course === cId);
+          });
+          showWorkspace();
+          selectTopic(cId, u.id, tCode, false);
+          return;
+        }
+      }
+    }
+  }
+  showHome();
+}
+
+elHomeSearch.addEventListener('input', renderHomeGrid);
+document.querySelectorAll('.home-filter-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.home-filter-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    homeFilter = btn.dataset.filter;
+    renderHomeGrid();
+  });
+});
+
+// Copy direct shareable sub-link for active model
+const btnCopyLink = document.getElementById('btn-copy-link');
+btnCopyLink.addEventListener('click', async () => {
+  const url = `${window.location.origin}${window.location.pathname}#model/${state.simId}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    btnCopyLink.textContent = '✓ Link Copied';
+    setTimeout(() => { btnCopyLink.textContent = '🔗 Copy Link'; }, 1600);
+  } catch {
+    window.prompt('Copy direct model link:', url);
+  }
+});
+
+// Listen for browser Back/Forward and direct model sub-link clicks
+window.addEventListener('hashchange', handleRoute);
+
 window.addEventListener('resize', () => whiteboard.resize());
 
-// Initialize App on AP Micro 2.6 (Market Equilibrium & Surplus)
-selectTopic('micro', 'micro-u2', '2.6');
+// Initialize via Hash Router (opens Homepage by default, or direct #model/<id> sub-link)
+handleRoute();
