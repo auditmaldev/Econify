@@ -31,6 +31,7 @@ const elSidebar = document.getElementById('sidebar');
 const elControlsPanel = document.getElementById('controls-panel');
 const elWbToolbar = document.getElementById('wb-toolbar');
 const elWbBgGroup = document.getElementById('wb-bg-group');
+const elModeAnnotate = document.getElementById('mode-annotate');
 const elLabelModal = document.getElementById('label-modal');
 const elLabelFields = document.getElementById('label-editor-fields');
 
@@ -176,12 +177,20 @@ function renderSidebar() {
   });
 }
 
+function updateSimBreadcrumb() {
+  const { course, unit, topic } = getActiveTopic();
+  elCrumbCourse.textContent = course.name;
+  elCrumbCourse.className = `badge badge-course ${state.courseId === 'macro' ? 'macro' : ''}`;
+  elCrumbUnit.textContent = `${unit.number}: ${unit.title}`;
+  elCrumbTopic.textContent = `${topic.code} ${topic.title}`;
+}
+
 function selectTopic(courseId, unitId, topicCode, updateHash = true) {
   state.courseId = courseId;
   state.unitId = unitId;
   state.topicCode = topicCode;
 
-  const { course, unit, topic } = getActiveTopic();
+  const { topic } = getActiveTopic();
   const sim = ALL_SIMS[topic.sim];
   state.simId = sim.id;
   state.simState = { ...sim.defaultState, ...(topic.preset || {}) };
@@ -191,14 +200,16 @@ function selectTopic(courseId, unitId, topicCode, updateHash = true) {
     history.replaceState(null, '', `#model/${sim.id}`);
   }
 
-  // Update breadcrumbs
-  elCrumbCourse.textContent = course.name;
-  elCrumbCourse.className = `badge badge-course ${courseId === 'macro' ? 'macro' : ''}`;
-  elCrumbUnit.textContent = `${unit.number}: ${unit.title}`;
-  elCrumbTopic.textContent = `${topic.code} ${topic.title}`;
+  updateSimBreadcrumb();
 
-  // If in standalone whiteboard mode, switch back to simulate so user sees selected topic
-  if (state.mode === 'whiteboard') setWorkspaceMode('sim');
+  // Ensure simulation mode & Annotate button are active when entering a topic
+  const simActive = document.getElementById('mode-sim').classList.contains('active');
+  const annActive = elModeAnnotate.classList.contains('active');
+  if (state.mode === 'whiteboard' || (!simActive && !annActive)) {
+    setWorkspaceMode('sim');
+  } else {
+    elModeAnnotate.classList.remove('hidden');
+  }
 
   renderSidebar();
   renderControlsPanel();
@@ -396,11 +407,29 @@ function ensureSimInitialized() {
 }
 
 function setWorkspaceMode(mode) {
-  if (!elHomeView.classList.contains('hidden')) {
+  const isWhiteboard = mode === 'whiteboard';
+  if (!isWhiteboard) {
     ensureSimInitialized();
+  }
+  if (!elHomeView.classList.contains('hidden')) {
     showWorkspace();
   }
   state.mode = mode;
+
+  // Annotate only appears while inside a simulation (hidden on homepage & standalone whiteboard)
+  elModeAnnotate.classList.toggle('hidden', isWhiteboard);
+  elWorkspaceView.classList.toggle('whiteboard-mode', isWhiteboard);
+
+  if (isWhiteboard) {
+    if (!elTree.children.length) renderSidebar();
+    elCrumbCourse.textContent = 'Whiteboard';
+    elCrumbCourse.className = 'badge badge-course macro';
+    elCrumbUnit.textContent = 'Teaching Canvas';
+    elCrumbTopic.textContent = 'Freehand Drawing & Econ Axes';
+  } else {
+    updateSimBreadcrumb();
+  }
+
   document.querySelectorAll('.seg-btn').forEach((b) => {
     b.classList.remove('active');
     b.setAttribute('aria-selected', 'false');
@@ -411,10 +440,10 @@ function setWorkspaceMode(mode) {
     activeBtn.setAttribute('aria-selected', 'true');
   }
 
-  const showWbBar = mode === 'annotate' || mode === 'whiteboard';
+  const showWbBar = mode === 'annotate' || isWhiteboard;
   elWbToolbar.classList.toggle('hidden', !showWbBar);
-  elWbBgGroup.classList.toggle('hidden', mode !== 'whiteboard');
-  elSimContainer.style.visibility = mode === 'whiteboard' ? 'hidden' : 'visible';
+  elWbBgGroup.classList.toggle('hidden', !isWhiteboard);
+  elSimContainer.style.visibility = isWhiteboard ? 'hidden' : 'visible';
 
   whiteboard.setMode(mode);
   whiteboard.resize();
@@ -461,14 +490,27 @@ elSearch.addEventListener('input', (e) => {
   renderSidebar();
 });
 
-document.getElementById('mode-sim').addEventListener('click', () => setWorkspaceMode('sim'));
+document.getElementById('mode-sim').addEventListener('click', () => {
+  ensureSimInitialized();
+  if (window.location.hash !== `#model/${state.simId}`) {
+    history.pushState(null, '', `#model/${state.simId}`);
+  }
+  setWorkspaceMode('sim');
+});
 document.getElementById('mode-annotate').addEventListener('click', () => setWorkspaceMode('annotate'));
-document.getElementById('mode-whiteboard').addEventListener('click', () => setWorkspaceMode('whiteboard'));
+document.getElementById('mode-whiteboard').addEventListener('click', () => {
+  if (window.location.hash !== '#whiteboard') {
+    window.location.hash = '#whiteboard';
+  } else {
+    setWorkspaceMode('whiteboard');
+  }
+});
 
 document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
   if (!elHomeView.classList.contains('hidden')) {
     ensureSimInitialized();
     showWorkspace();
+    setWorkspaceMode('sim');
     elSidebar.classList.remove('collapsed');
   } else {
     elSidebar.classList.toggle('collapsed');
@@ -538,7 +580,9 @@ document.getElementById('btn-export-png').addEventListener('click', () => {
     ensureSimInitialized();
     showWorkspace();
   }
-  const filename = `ap-${state.courseId}-${state.topicCode}-${state.simId}.png`;
+  const filename = state.mode === 'whiteboard'
+    ? 'econify-whiteboard.png'
+    : `ap-${state.courseId}-${state.topicCode}-${state.simId}.png`;
   whiteboard.exportPNG(elSimContainer, filename);
 });
 
@@ -562,7 +606,7 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   html.setAttribute('data-theme', next);
   document.getElementById('icon-moon').classList.toggle('hidden', next === 'dark');
   document.getElementById('icon-sun').classList.toggle('hidden', next !== 'dark');
-  renderActiveSim();
+  if (Object.keys(state.simState).length) renderActiveSim();
   whiteboard.render();
 });
 
@@ -1010,6 +1054,12 @@ function tickHeroTypewriter() {
 function showHome() {
   elHomeView.classList.remove('hidden');
   elWorkspaceView.classList.add('hidden');
+  elWorkspaceView.classList.remove('whiteboard-mode');
+  elModeAnnotate.classList.add('hidden');
+  document.querySelectorAll('.seg-btn').forEach((b) => {
+    b.classList.remove('active');
+    b.setAttribute('aria-selected', 'false');
+  });
   renderHomeGrid();
   if (!heroTypeTimer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     heroTypeTimer = setTimeout(() => {
@@ -1032,6 +1082,11 @@ function handleRoute() {
     showHome();
     return;
   }
+  if (hash === 'whiteboard') {
+    showWorkspace();
+    setWorkspaceMode('whiteboard');
+    return;
+  }
   if (hash.startsWith('model/')) {
     const simId = hash.slice('model/'.length);
     const entry = MODEL_DIRECTORY.find((m) => m.simId === simId);
@@ -1041,6 +1096,7 @@ function handleRoute() {
       });
       showWorkspace();
       selectTopic(entry.courseId, entry.unitId, entry.topicCode, false);
+      setWorkspaceMode('sim');
       return;
     }
   }
@@ -1056,6 +1112,7 @@ function handleRoute() {
           });
           showWorkspace();
           selectTopic(cId, u.id, tCode, false);
+          setWorkspaceMode('sim');
           return;
         }
       }
@@ -1111,7 +1168,8 @@ document.getElementById('btn-carousel-next').addEventListener('click', () => {
 // Copy direct shareable sub-link for active model
 const btnCopyLink = document.getElementById('btn-copy-link');
 btnCopyLink.addEventListener('click', async () => {
-  const url = `${window.location.origin}${window.location.pathname}#model/${state.simId}`;
+  const hashTarget = state.mode === 'whiteboard' ? '#whiteboard' : `#model/${state.simId}`;
+  const url = `${window.location.origin}${window.location.pathname}${hashTarget}`;
   const span = btnCopyLink.querySelector('span');
   try {
     await navigator.clipboard.writeText(url);
