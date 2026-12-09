@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="econify-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="econify-trend" x1="10" y1="50" x2="56" y2="14" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Brand Tile -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#econify-bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="14" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+
+  <!-- Subtle Rising Economic Trend Line Behind the Horse -->
+  <path d="M9 47 L21 39 L30 43 L53 17" stroke="url(#econify-trend)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+  <path d="M45 16.5 L53.5 16.5 L53 25" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+
+  <!-- Stylized Horse / Knight Silhouette -->
+  <path d="M16 53
+           C14 43, 14.5 29, 21.5 19.5
+           L25 11
+           L31 15.5
+           C37 15.5, 42.5 18.5, 46.5 23.5
+           L52 29.5
+           C53 31.5, 51.5 34.5, 48.5 35.5
+           L43 36.5
+           C41 36.5, 39.2 35.5, 38.2 33.8
+           C35.2 35.5, 34 38.5, 35.2 41.8
+           C39.5 43.8, 44.5 47.5, 47.5 53
+           Z"
+        fill="#ffffff"/>
+
+  <!-- Sculpted Mane Accent -->
+  <path d="M21 25 C18.8 31, 18.8 38.5, 20.8 45.5" stroke="#0d9488" stroke-width="2.1" stroke-linecap="round" opacity="0.45"/>
+
+  <!-- Eye & Nostril Detail -->
+  <circle cx="37.5" cy="23.5" r="2.3" fill="#1d4ed8"/>
+  <circle cx="48.2" cy="31.3" r="1.25" fill="#0d9488" opacity="0.75"/>
+</svg>
