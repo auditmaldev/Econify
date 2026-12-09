@@ -146,10 +146,10 @@ export class EconGraph {
    * Create a coordinate panel inside the SVG
    */
   addPanel({
-    x = 74,
-    y = 48,
-    w = this.width - 124,
-    h = this.height - 110,
+    x = 64,
+    y = 34,
+    w = this.width - 96,
+    h = this.height - 84,
     xMin = 0,
     xMax = 100,
     yMin = 0,
@@ -294,6 +294,48 @@ export class EconGraph {
     const invX = (px) => xMin + ((px - x) / w) * (xMax - xMin);
     const invY = (py) => yMin + ((y + h - py) / h) * (yMax - yMin);
 
+    const getDataCoords = (ev) => {
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+      const pt = svgNode.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const ctm = svgNode.getScreenCTM();
+      if (!ctm) return { vx: xMin, vy: yMin };
+      const local = pt.matrixTransform(ctm.inverse());
+      return {
+        vx: Math.max(xMin, Math.min(xMax, invX(local.x))),
+        vy: Math.max(yMin, Math.min(yMax, invY(local.y)))
+      };
+    };
+
+    const bindDrag = (el, cursorStyle, onMove) => {
+      const startDrag = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const start = getDataCoords(ev);
+        document.body.style.cursor = cursorStyle;
+        const move = (mEv) => {
+          mEv.preventDefault();
+          const cur = getDataCoords(mEv);
+          onMove(cur, start);
+        };
+        const end = () => {
+          document.body.style.cursor = '';
+          window.removeEventListener('mousemove', move);
+          window.removeEventListener('mouseup', end);
+          window.removeEventListener('touchmove', move);
+          window.removeEventListener('touchend', end);
+        };
+        window.addEventListener('mousemove', move);
+        window.addEventListener('mouseup', end);
+        window.addEventListener('touchmove', move, { passive: false });
+        window.addEventListener('touchend', end);
+      };
+      el.addEventListener('mousedown', startDrag);
+      el.addEventListener('touchstart', startDrag, { passive: false });
+    };
+
     const panel = {
       x, y, w, h, xMin, xMax, yMin, yMax, sx, sy, c,
 
@@ -322,7 +364,9 @@ export class EconGraph {
         label = '',
         labelPos = 'end', // 'end', 'start', or [lx, ly]
         labelDx = 8,
-        labelDy = 4
+        labelDy = 4,
+        draggable = false,
+        onDrag = null
       } = {}) {
         const pts = [];
         let lastVisible = null;
@@ -339,7 +383,9 @@ export class EconGraph {
         }
         if (pts.length < 2) return;
         const d = pts.map(([px, py], idx) => `${idx === 0 ? 'M' : 'L'} ${sx(px).toFixed(1)} ${sy(py).toFixed(1)}`).join(' ');
-        gCurves.appendChild(svgEl('path', {
+        const isDrag = Boolean(draggable && typeof onDrag === 'function');
+        const curveGroup = svgEl('g', isDrag ? { class: 'draggable-curve', style: 'cursor: grab;' } : {});
+        curveGroup.appendChild(svgEl('path', {
           d,
           fill: 'none',
           stroke: color,
@@ -347,6 +393,19 @@ export class EconGraph {
           'stroke-dasharray': dashed ? '7,5' : null,
           'stroke-linecap': 'round'
         }));
+        if (isDrag) {
+          curveGroup.appendChild(svgEl('path', {
+            d,
+            fill: 'none',
+            stroke: 'transparent',
+            'stroke-width': 18,
+            'stroke-linecap': 'round'
+          }));
+          bindDrag(curveGroup, 'grabbing', (cur, start) => {
+            onDrag(cur.vx - start.vx, cur.vy - start.vy, cur.vx, cur.vy);
+          });
+        }
+        gCurves.appendChild(curveGroup);
 
         if (label) {
           let lx, ly;
@@ -387,13 +446,23 @@ export class EconGraph {
         }
       },
 
-      drawVertical(vx, { color = c.lras, width = 2.8, dashed = false, label = '', axisLabel = '' } = {}) {
+      drawVertical(vx, { color = c.lras, width = 2.8, dashed = false, label = '', axisLabel = '', draggable = false, onDrag = null } = {}) {
         const px = sx(vx);
-        gCurves.appendChild(svgEl('line', {
+        const isDrag = Boolean(draggable && typeof onDrag === 'function');
+        const vGroup = svgEl('g', isDrag ? { class: 'draggable-curve', style: 'cursor: ew-resize;' } : {});
+        vGroup.appendChild(svgEl('line', {
           x1: px, y1: y + 4, x2: px, y2: y + h,
           stroke: color, 'stroke-width': width,
           'stroke-dasharray': dashed ? '6,5' : null
         }));
+        if (isDrag) {
+          vGroup.appendChild(svgEl('line', {
+            x1: px, y1: y + 4, x2: px, y2: y + h,
+            stroke: 'transparent', 'stroke-width': 18
+          }));
+          bindDrag(vGroup, 'ew-resize', (cur) => onDrag(cur.vx));
+        }
+        gCurves.appendChild(vGroup);
         if (label) {
           crispText(gOverlay, {
             x: px, y: y - 4,
@@ -408,13 +477,23 @@ export class EconGraph {
         }
       },
 
-      drawHorizontal(vy, { color = c.demand, width = 2.6, dashed = false, label = '', axisLabel = '', fromX = xMin, toX = xMax } = {}) {
+      drawHorizontal(vy, { color = c.demand, width = 2.6, dashed = false, label = '', axisLabel = '', fromX = xMin, toX = xMax, draggable = false, onDrag = null } = {}) {
         const py = sy(vy);
-        gCurves.appendChild(svgEl('line', {
+        const isDrag = Boolean(draggable && typeof onDrag === 'function');
+        const hGroup = svgEl('g', isDrag ? { class: 'draggable-curve', style: 'cursor: ns-resize;' } : {});
+        hGroup.appendChild(svgEl('line', {
           x1: sx(fromX), y1: py, x2: sx(toX), y2: py,
           stroke: color, 'stroke-width': width,
           'stroke-dasharray': dashed ? '6,5' : null
         }));
+        if (isDrag) {
+          hGroup.appendChild(svgEl('line', {
+            x1: sx(fromX), y1: py, x2: sx(toX), y2: py,
+            stroke: 'transparent', 'stroke-width': 18
+          }));
+          bindDrag(hGroup, 'ns-resize', (cur) => onDrag(cur.vy));
+        }
+        gCurves.appendChild(hGroup);
         if (label) {
           crispText(gOverlay, {
             x: sx(toX) + 6, y: py + 4,
@@ -478,45 +557,7 @@ export class EconGraph {
         gOverlay.appendChild(ptGroup);
 
         if (isDrag) {
-          const getDataCoords = (ev) => {
-            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
-            const pt = svgNode.createSVGPoint();
-            pt.x = clientX;
-            pt.y = clientY;
-            const ctm = svgNode.getScreenCTM();
-            if (!ctm) return { vx, vy };
-            const local = pt.matrixTransform(ctm.inverse());
-            return {
-              vx: Math.max(xMin, Math.min(xMax, invX(local.x))),
-              vy: Math.max(yMin, Math.min(yMax, invY(local.y)))
-            };
-          };
-
-          const startDrag = (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            document.body.style.cursor = 'grabbing';
-            const move = (mEv) => {
-              mEv.preventDefault();
-              const { vx: nx, vy: ny } = getDataCoords(mEv);
-              onDrag(nx, ny);
-            };
-            const end = () => {
-              document.body.style.cursor = '';
-              window.removeEventListener('mousemove', move);
-              window.removeEventListener('mouseup', end);
-              window.removeEventListener('touchmove', move);
-              window.removeEventListener('touchend', end);
-            };
-            window.addEventListener('mousemove', move);
-            window.addEventListener('mouseup', end);
-            window.addEventListener('touchmove', move, { passive: false });
-            window.addEventListener('touchend', end);
-          };
-
-          ptGroup.addEventListener('mousedown', startDrag);
-          ptGroup.addEventListener('touchstart', startDrag, { passive: false });
+          bindDrag(ptGroup, 'grabbing', (cur) => onDrag(cur.vx, cur.vy));
         }
 
         if (xLabel) {

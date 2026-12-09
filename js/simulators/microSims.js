@@ -72,7 +72,12 @@ export const MICRO_SIMS = {
       p.drawFunction(curFn, {
         from: 0, to: curMx, color: p.c.demand, width: 3.2,
         label: shifted ? lbl.curve2 : lbl.curve1,
-        labelPos: [curMx * 0.75, curFn(curMx * 0.75) + 5]
+        labelPos: [curMx * 0.75, curFn(curMx * 0.75) + 5],
+        draggable: true,
+        onDrag: (dx, dy) => setState({
+          shiftX: Math.max(-25, Math.min(25, Math.round(st.shiftX + dx))),
+          shiftY: Math.max(-25, Math.min(25, Math.round(st.shiftY + dy)))
+        })
       });
 
       // Evaluate Point A status relative to active PPC
@@ -255,8 +260,8 @@ export const MICRO_SIMS = {
           p.shadePolygon([[0, pe], [qe, pe], [0, Math.min(100, d0)]], p.c.csFill, 'CS', p.c.demand);
           p.shadePolygon([[0, pe], [qe, pe], [0, Math.max(0, s0)]], p.c.psFill, 'PS', p.c.supply);
         }
-        p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.demand}₂` : lbl.demand });
-        p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.supply}₂` : lbl.supply });
+        p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.demand}₂` : lbl.demand, draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-30, Math.min(30, Math.round(st.dShift + dx))) }) });
+        p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.supply}₂` : lbl.supply, draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-30, Math.min(30, Math.round(st.sShift + dx))) }) });
         p.drawPoint(qe, pe, {
           color: p.c.text, xLabel: 'Qe', yLabel: 'Pe',
           draggable: true, onDrag: (nx, ny) => {
@@ -291,9 +296,9 @@ export const MICRO_SIMS = {
           p.shadePolygon([[0, pc], [qTrans, pc], [qTrans, pLow], [0, Math.max(0, s0)]], p.c.psFill, 'PS', p.c.supply);
           p.shadePolygon([[qTrans, pLow], [qTrans, pHigh], [qe, pe]], p.c.dwlFill, 'DWL', p.c.amber);
         }
-        p.drawFunction(curD, { color: p.c.demand, label: lbl.demand });
-        p.drawFunction(curS, { color: p.c.supply, label: lbl.supply });
-        p.drawHorizontal(pc, { color: p.c.purple, dashed: false, label: isCeiling ? 'Price Ceiling' : 'Price Floor', axisLabel: isCeiling ? 'Pc' : 'Pf' });
+        p.drawFunction(curD, { color: p.c.demand, label: lbl.demand, draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-30, Math.min(30, Math.round(st.dShift + dx))) }) });
+        p.drawFunction(curS, { color: p.c.supply, label: lbl.supply, draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-30, Math.min(30, Math.round(st.sShift + dx))) }) });
+        p.drawHorizontal(pc, { color: p.c.purple, dashed: false, label: isCeiling ? 'Price Ceiling' : 'Price Floor', axisLabel: isCeiling ? 'Pc' : 'Pf', draggable: true, onDrag: (ny) => setState({ policyVal: Math.max(15, Math.min(85, Math.round(ny))) }) });
         p.drawPoint(qe, pe, { color: p.c.ghost, r: 4, dropX: false, dropY: false });
         if (binding) {
           p.drawPoint(qs, pc, { color: p.c.supply, r: 4.5, dropY: false, xLabel: 'Qs' });
@@ -320,8 +325,8 @@ export const MICRO_SIMS = {
           p.shadePolygon([[0, psell], [qt, psell], [qt, pb], [0, pb]], p.c.taxFill, 'Tax Rev', p.c.purple);
           p.shadePolygon([[qt, psell], [qt, pb], [qe, pe]], p.c.dwlFill, 'DWL', p.c.amber);
         }
-        p.drawFunction(curD, { color: p.c.demand, label: lbl.demand });
-        p.drawFunction(curS, { color: p.c.supply, label: lbl.supply });
+        p.drawFunction(curD, { color: p.c.demand, label: lbl.demand, draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-30, Math.min(30, Math.round(st.dShift + dx))) }) });
+        p.drawFunction(curS, { color: p.c.supply, label: lbl.supply, draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-30, Math.min(30, Math.round(st.sShift + dx))) }) });
         p.drawFunction(sTax, { color: p.c.purple, label: `${lbl.supply} + Tax` });
         p.drawPoint(qt, pb, { color: p.c.purple, xLabel: 'Qt', yLabel: 'Pb' });
         p.drawPoint(qt, psell, { color: p.c.supply, dropX: false, yLabel: 'Ps' });
@@ -347,8 +352,8 @@ export const MICRO_SIMS = {
         if (st.showSurplus) {
           p.shadePolygon([[qe, pe], [qsub, pb], [qsub, psell]], p.c.dwlFill, 'DWL', p.c.amber);
         }
-        p.drawFunction(curD, { color: p.c.demand, label: lbl.demand });
-        p.drawFunction(curS, { color: p.c.supply, label: lbl.supply });
+        p.drawFunction(curD, { color: p.c.demand, label: lbl.demand, draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-30, Math.min(30, Math.round(st.dShift + dx))) }) });
+        p.drawFunction(curS, { color: p.c.supply, label: lbl.supply, draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-30, Math.min(30, Math.round(st.sShift + dx))) }) });
         p.drawFunction(sSub, { color: p.c.green, label: `${lbl.supply} − Sub` });
         p.drawPoint(qsub, pb, { color: p.c.green, xLabel: 'Qsub', yLabel: 'Pb' });
         p.drawPoint(qsub, psell, { color: p.c.supply, dropX: false, yLabel: 'Ps' });
@@ -433,7 +438,7 @@ export const MICRO_SIMS = {
 
       p.drawFunction(D, { color: p.c.demand, label: lbl.demand });
       p.drawFunction(S, { color: p.c.supply, label: lbl.supply });
-      p.drawHorizontal(pw, { color: p.c.green, label: 'Pw', axisLabel: 'Pw' });
+      p.drawHorizontal(pw, { color: p.c.green, label: 'Pw', axisLabel: 'Pw', draggable: true, onDrag: (ny) => setState({ worldPrice: Math.max(15, Math.min(80, Math.round(ny))) }) });
       if (isImporter && st.tariff > 0) {
         p.drawHorizontal(pt, { color: p.c.purple, label: 'Pw + t', axisLabel: 'Pt' });
       }
@@ -729,8 +734,8 @@ export const MICRO_SIMS = {
       const eq = findIntersection(mD, mS, 0, 100) || { x: 50, y: lrPrice };
       const price = Math.max(8, Math.min(92, eq.y));
 
-      pm.drawFunction(mD, { color: pm.c.demand, label: 'D' });
-      pm.drawFunction(mS, { color: pm.c.supply, label: 'S' });
+      pm.drawFunction(mD, { color: pm.c.demand, label: 'D', draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-36, Math.min(32, Math.round(st.dShift + dx))) }) });
+      pm.drawFunction(mS, { color: pm.c.supply, label: 'S', draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-30, Math.min(30, Math.round(st.sShift + dx))) }) });
       pm.drawPoint(eq.x, price, {
         color: pm.c.text, xLabel: 'Qm', yLabel: 'Pm',
         draggable: true, onDrag: (nx, ny) => {
@@ -849,11 +854,11 @@ export const MICRO_SIMS = {
         }
       }
 
-      p.drawFunction(D, { from: 0, to: 95, color: p.c.demand, label: lbl.d });
+      p.drawFunction(D, { from: 0, to: 95, color: p.c.demand, label: lbl.d, draggable: true, onDrag: (_, dy) => setState({ dShift: Math.max(-20, Math.min(20, Math.round(st.dShift + dy))) }) });
       if (!st.priceDiscrim) {
         p.drawFunction(MR, { from: 0, to: a / 2, color: p.c.mr, label: lbl.mr });
       }
-      p.drawFunction(MC, { from: 2, to: 90, color: p.c.mc, width: 3, label: lbl.mc });
+      p.drawFunction(MC, { from: 2, to: 90, color: p.c.mc, width: 3, label: lbl.mc, draggable: true, onDrag: (_, dy) => setState({ costShift: Math.max(-12, Math.min(22, Math.round(st.costShift + dy))) }) });
       p.drawFunction(ATC, { from: 8, to: 90, color: p.c.atc, width: 2.6, label: lbl.atc });
 
       const dragDemand = (_, ny) => setState({ dShift: Math.max(-20, Math.min(20, Math.round(ny + qm - 92))) });
@@ -908,7 +913,7 @@ export const MICRO_SIMS = {
       ]},
       { type: 'slider', key: 'mcLevel', label: 'Constant Marginal Cost (MC)', min: 10, max: 35, step: 1 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -935,7 +940,7 @@ export const MICRO_SIMS = {
 
       p.drawFunction(D, { from: 0, to: 100, color: p.c.demand, label: 'D' });
       p.drawFunction(MR, { from: 0, to: 52.7, color: p.c.mr, label: 'MR' });
-      p.drawHorizontal(st.mcLevel, { color: p.c.mc, width: 3, label: 'MC' });
+      p.drawHorizontal(st.mcLevel, { color: p.c.mc, width: 3, label: 'MC', draggable: true, onDrag: (ny) => setState({ mcLevel: Math.max(10, Math.min(35, Math.round(ny))) }) });
       p.drawFunction(ATC, { from: 12, to: 100, color: p.c.atc, width: 2.8, label: 'ATC' });
 
       if (st.regMode === 'unregulated') {
@@ -1009,7 +1014,7 @@ export const MICRO_SIMS = {
         p.shadePolygon([[0, atcm], [qm, atcm], [qm, pm], [0, pm]], isPos ? p.c.profitFill : p.c.lossFill, isPos ? 'Profit' : 'Loss', isPos ? p.c.green : p.c.supply);
       }
 
-      p.drawFunction(D, { from: 0, to: 90, color: p.c.demand, label: 'D' });
+      p.drawFunction(D, { from: 0, to: 90, color: p.c.demand, label: 'D', draggable: true, onDrag: (_, dy) => setState({ dShift: Math.max(-16, Math.min(18, Math.round(st.dShift + dy))) }) });
       p.drawFunction(MR, { from: 0, to: 52, color: p.c.mr, label: 'MR' });
       p.drawFunction(MC, { from: 15, to: 72, color: p.c.mc, width: 3, label: 'MC' });
       p.drawFunction(ATC, { from: 12, to: 88, color: p.c.atc, width: 2.8, label: 'ATC' });
@@ -1205,8 +1210,8 @@ export const MICRO_SIMS = {
       const eq = findIntersection(mD, mS, 0, 100) || { x: 50, y: 50 };
       const wage = Math.max(10, Math.min(90, eq.y));
 
-      pm.drawFunction(mD, { color: pm.c.demand, label: 'DL' });
-      pm.drawFunction(mS, { color: pm.c.supply, label: 'SL' });
+      pm.drawFunction(mD, { color: pm.c.demand, label: 'DL', draggable: true, onDrag: (_, dy) => setState({ dShift: Math.max(-25, Math.min(25, Math.round(st.dShift + dy))) }) });
+      pm.drawFunction(mS, { color: pm.c.supply, label: 'SL', draggable: true, onDrag: (_, dy) => setState({ sShift: Math.max(-25, Math.min(25, Math.round(st.sShift - dy))) }) });
       pm.drawPoint(eq.x, wage, {
         color: pm.c.text, xLabel: 'Qm', yLabel: 'Wm',
         draggable: true, onDrag: (nx, ny) => {
@@ -1219,7 +1224,7 @@ export const MICRO_SIMS = {
       const mrp = (q) => 90 + st.mrpShift - 0.95 * q;
       const qf = Math.max(0, Math.min(95, (90 + st.mrpShift - wage) / 0.95));
 
-      pf.drawFunction(mrp, { color: pf.c.demand, label: 'MRP = DL' });
+      pf.drawFunction(mrp, { color: pf.c.demand, label: 'MRP = DL', draggable: true, onDrag: (_, dy) => setState({ mrpShift: Math.max(-20, Math.min(25, Math.round(st.mrpShift + dy))) }) });
       pf.drawHorizontal(wage, { color: pf.c.supply, width: 2.8, label: 'S = MFC', axisLabel: 'Wf' });
       pf.drawPoint(qf, wage, { color: pf.c.text, xLabel: 'Qf', dropY: false });
 
@@ -1256,7 +1261,7 @@ export const MICRO_SIMS = {
       { type: 'slider', key: 'mrpShift', label: 'Shift MRP (Labor Demand)', min: -20, max: 20, step: 2 },
       { type: 'slider', key: 'minWage', label: 'Minimum Wage Floor (0 = Off)', min: 0, max: 75, step: 2 }
     ],
-    render(container, st, lbl) {
+    render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -1273,14 +1278,14 @@ export const MICRO_SIMS = {
 
       p.drawFunction(S, { color: p.c.supply, label: 'S (Labor)' });
       p.drawFunction(MFC, { color: p.c.purple, label: 'MFC' });
-      p.drawFunction(MRP, { color: p.c.demand, label: 'MRP (D)' });
+      p.drawFunction(MRP, { color: p.c.demand, label: 'MRP (D)', draggable: true, onDrag: (_, dy) => setState({ mrpShift: Math.max(-20, Math.min(20, Math.round(st.mrpShift + dy))) }) });
 
       p.drawPoint(eqComp.x, eqComp.y, { color: p.c.green, r: 4.5, xLabel: 'Qc', yLabel: 'Wc' });
       p.drawPoint(qm, eqMon.y, { color: p.c.purple, r: 4, dropX: true, dropY: false, xLabel: 'Qm' });
       p.drawPoint(qm, wm, { color: p.c.supply, dropX: false, dropY: true, yLabel: 'Wm' });
 
       if (st.minWage > 0) {
-        p.drawHorizontal(st.minWage, { color: p.c.green, dashed: true, label: 'Min Wage', axisLabel: 'Wmin' });
+        p.drawHorizontal(st.minWage, { color: p.c.green, dashed: true, label: 'Min Wage', axisLabel: 'Wmin', draggable: true, onDrag: (ny) => setState({ minWage: Math.max(0, Math.min(75, Math.round(ny))) }) });
       }
 
       container.innerHTML = '';

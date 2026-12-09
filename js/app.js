@@ -21,7 +21,7 @@ const elTree = document.getElementById('curriculum-tree');
 const elSearch = document.getElementById('topic-search');
 const elSimContainer = document.getElementById('sim-container');
 const elMetricsBar = document.getElementById('metrics-bar');
-const elPresets = document.getElementById('preset-buttons');
+const elPresetSelect = document.getElementById('preset-select');
 const elControls = document.getElementById('sim-controls');
 const elNotes = document.getElementById('topic-notes');
 const elCrumbCourse = document.getElementById('crumb-course');
@@ -234,15 +234,15 @@ function renderControlsPanel() {
   const { topic } = getActiveTopic();
   if (!sim) return;
 
-  // Presets
-  elPresets.innerHTML = '';
-  (sim.presets || []).forEach((preset) => {
-    const btn = document.createElement('button');
-    btn.className = 'preset-btn';
-    btn.textContent = preset.name;
-    btn.addEventListener('click', () => setSimState(preset.patch));
-    elPresets.appendChild(btn);
-  });
+  // AP Exam Scenarios Dropdown
+  const presets = sim.presets || [];
+  elPresetSelect.innerHTML = '<option value="">Choose an AP Exam Scenario...</option>' + presets.map((p, idx) => `<option value="${idx}">${p.name}</option>`).join('');
+  elPresetSelect.onchange = (e) => {
+    const idx = e.target.value;
+    if (idx !== '' && presets[Number(idx)]) {
+      setSimState(presets[Number(idx)].patch);
+    }
+  };
 
   // Controls
   elControls.innerHTML = '';
@@ -391,6 +391,24 @@ document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
 document.getElementById('btn-toggle-controls').addEventListener('click', () => {
   elControlsPanel.classList.toggle('collapsed');
   setTimeout(() => whiteboard.resize(), 220);
+});
+
+// Topbar Tools Dropdown Menu
+const btnToolsMenu = document.getElementById('btn-tools-menu');
+const elToolsMenu = document.getElementById('tools-menu-list');
+function closeToolsMenu() {
+  elToolsMenu.classList.add('hidden');
+  btnToolsMenu.setAttribute('aria-expanded', 'false');
+}
+btnToolsMenu.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = !elToolsMenu.classList.contains('hidden');
+  elToolsMenu.classList.toggle('hidden', isOpen);
+  btnToolsMenu.setAttribute('aria-expanded', String(!isOpen));
+});
+elToolsMenu.addEventListener('click', () => closeToolsMenu());
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#tools-dropdown')) closeToolsMenu();
 });
 
 document.getElementById('btn-reset-sim').addEventListener('click', () => {
@@ -628,6 +646,39 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
   });
 }
 
+function getModelIconSvg(simId) {
+  const wrap = (inner) => `<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v20h20" stroke="#64748b" stroke-width="1.8"/>${inner}</svg>`;
+  const icons = {
+    ppc: wrap('<path d="M6 8 Q18 9 21 22" stroke="#2563eb" stroke-width="2.4"/><circle cx="15" cy="14" r="2.2" fill="#16a34a"/>'),
+    utility: wrap('<path d="M5 22 Q13 5 23 12" stroke="#2563eb" stroke-width="2.2"/><path d="M6 10 L22 23" stroke="#dc2626" stroke-width="2"/>'),
+    supply_demand: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#0f172a"/>'),
+    intl_trade: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2"/><line x1="5" y1="18" x2="23" y2="18" stroke="#16a34a" stroke-width="2.2"/>'),
+    production_fn: wrap('<path d="M5 23 C9 21 11 7 17 8 C20 8.5 22 12 23 14" stroke="#2563eb" stroke-width="2.3"/><path d="M5 20 Q12 10 22 23" stroke="#dc2626" stroke-width="1.8"/>'),
+    sr_costs: wrap('<path d="M6 19 Q12 22 22 6" stroke="#dc2626" stroke-width="2.3"/><path d="M7 10 Q14 21 23 13" stroke="#7c3aed" stroke-width="2.1"/>'),
+    lr_costs: wrap('<path d="M6 8 Q14 23 23 8" stroke="#7c3aed" stroke-width="2.5"/>'),
+    perfect_comp: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#2563eb" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#2563eb" stroke-width="2"/><path d="M17 19 Q20 20 24 8" stroke="#dc2626" stroke-width="2"/></svg>',
+    monopoly: wrap('<path d="M6 6 L23 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 6 L15 22" stroke="#0891b2" stroke-width="2"/><path d="M7 19 Q14 18 22 7" stroke="#dc2626" stroke-width="2.2"/>'),
+    natural_monopoly: wrap('<path d="M6 6 L23 21" stroke="#2563eb" stroke-width="2"/><path d="M8 7 Q12 16 23 18" stroke="#7c3aed" stroke-width="2.2"/><line x1="5" y1="20" x2="23" y2="20" stroke="#dc2626" stroke-width="2.2"/>'),
+    monop_comp: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.1"/><path d="M7 11 Q15 22 23 12" stroke="#7c3aed" stroke-width="2.2"/><path d="M8 20 Q15 19 22 7" stroke="#dc2626" stroke-width="2"/>'),
+    game_theory: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#64748b" stroke-width="1.8"/><line x1="14" y1="4" x2="14" y2="24" stroke="#64748b" stroke-width="1.6"/><line x1="4" y1="14" x2="24" y2="14" stroke="#64748b" stroke-width="1.6"/><rect x="15" y="15" width="8" height="8" rx="1.5" fill="rgba(22,163,74,0.28)" stroke="#16a34a" stroke-width="1.5"/></svg>',
+    factor_market: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#0d9488" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#dc2626" stroke-width="2"/><path d="M16 8 L24 20" stroke="#2563eb" stroke-width="2"/></svg>',
+    monopsony: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.1"/><path d="M6 21 L22 12" stroke="#dc2626" stroke-width="2"/><path d="M6 21 L18 6" stroke="#9333ea" stroke-width="2.2"/>'),
+    externalities: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2"/><path d="M6 21 L22 9" stroke="#dc2626" stroke-width="2"/><path d="M6 16 L20 5" stroke="#9333ea" stroke-width="2.2"/>'),
+    lorenz: wrap('<path d="M5 23 L23 5" stroke="#64748b" stroke-width="1.7" stroke-dasharray="3 2"/><path d="M5 23 Q19 22 23 5" stroke="#2563eb" stroke-width="2.3"/><path d="M5 23 Q22 23 23 5" stroke="#dc2626" stroke-width="1.9"/>'),
+    circular_flow: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="9" y="3" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><rect x="9" y="20" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><path d="M9 5.5 C3 6 3 22 9 22.5" stroke="#16a34a" stroke-width="2"/><path d="M19 22.5 C25 22 25 6 19 5.5" stroke="#16a34a" stroke-width="2"/></svg>',
+    business_cycle: wrap('<path d="M5 19 L23 9" stroke="#64748b" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M5 18 Q10 6 14 14 T23 8" stroke="#0d9488" stroke-width="2.4"/>'),
+    adas: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#0f172a" stroke-width="2.2"/><path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.2"/>'),
+    t_account: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#0d9488" stroke-width="2"/><line x1="4" y1="10" x2="24" y2="10" stroke="#0d9488" stroke-width="2"/><line x1="14" y1="10" x2="14" y2="24" stroke="#0d9488" stroke-width="2"/></svg>',
+    money_market: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#dc2626" stroke-width="2.3"/><path d="M7 7 Q12 18 22 21" stroke="#2563eb" stroke-width="2.3"/>'),
+    reserve_market: wrap('<path d="M5 8 H10 L16 19 H23" stroke="#2563eb" stroke-width="2.3"/><line x1="19" y1="5" x2="19" y2="23" stroke="#dc2626" stroke-width="2.3"/>'),
+    loanable_funds: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#0d9488"/>'),
+    phillips_curve: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#0f172a" stroke-width="2.2"/><path d="M7 6 Q11 19 22 21" stroke="#2563eb" stroke-width="2.3"/>'),
+    agg_prod_fn: wrap('<path d="M5 23 Q10 11 23 8" stroke="#16a34a" stroke-width="2.5"/>'),
+    forex: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#9333ea"/>')
+  };
+  return icons[simId] || wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.2"/>');
+}
+
 function renderHomeGrid() {
   const tokens = (elHomeSearch.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   const items = MODEL_DIRECTORY.filter((m) => {
@@ -643,15 +694,20 @@ function renderHomeGrid() {
 
   elHomeGrid.innerHTML = items.map((m) => `
     <a class="model-card" href="${m.sublink}">
-      <div class="model-card-top">
-        <span class="badge badge-course ${m.courseId === 'macro' ? 'macro' : ''}">${m.courseName}</span>
-        <span style="font-size:11px;font-weight:700;color:var(--text-faint)">${m.topicsLabel}</span>
+      <div class="model-card-head">
+        <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
+        <div class="model-card-meta">
+          <div class="model-card-top">
+            <span class="badge badge-course ${m.courseId === 'macro' ? 'macro' : ''}">${m.courseName}</span>
+            <span style="font-size:10.5px;font-weight:700;color:var(--text-faint)">${m.topicsLabel}</span>
+          </div>
+          <div class="model-card-title">${m.title}</div>
+        </div>
       </div>
-      <div class="model-card-title">${m.title}</div>
       <div class="model-card-desc">${m.desc}</div>
       <div class="model-card-footer">
-        <span>/${m.sublink}</span>
-        <span class="model-card-arrow">Open →</span>
+        <span>${m.sublink}</span>
+        <span class="model-card-arrow">Launch →</span>
       </div>
     </a>
   `).join('');
@@ -721,10 +777,13 @@ document.querySelectorAll('.home-filter-btn').forEach((btn) => {
 const btnCopyLink = document.getElementById('btn-copy-link');
 btnCopyLink.addEventListener('click', async () => {
   const url = `${window.location.origin}${window.location.pathname}#model/${state.simId}`;
+  const span = btnCopyLink.querySelector('span');
   try {
     await navigator.clipboard.writeText(url);
-    btnCopyLink.textContent = '✓ Link Copied';
-    setTimeout(() => { btnCopyLink.textContent = '🔗 Copy Link'; }, 1600);
+    if (span) {
+      span.textContent = 'Link Copied!';
+      setTimeout(() => { span.textContent = 'Copy Direct Model Link'; }, 1600);
+    }
   } catch {
     window.prompt('Copy direct model link:', url);
   }

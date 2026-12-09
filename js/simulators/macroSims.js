@@ -282,9 +282,9 @@ export const MACRO_SIMS = {
         p.drawFunction(baseSRAS, { color: p.c.ghost, width: 2, dashed: true, label: `${lbl.sras}₁` });
       }
 
-      p.drawVertical(yf, { color: p.c.lras, width: 3, label: lbl.lras, axisLabel: 'Yf' });
-      p.drawFunction(curAD, { color: p.c.demand, label: st.adShift ? `${lbl.ad}₂` : lbl.ad });
-      p.drawFunction(curSRAS, { color: p.c.sras, label: st.srasShift ? `${lbl.sras}₂` : lbl.sras });
+      p.drawVertical(yf, { color: p.c.lras, width: 3, label: lbl.lras, axisLabel: 'Yf', draggable: true, onDrag: (nx) => setState({ lrasPos: Math.max(34, Math.min(72, Math.round(nx))) }) });
+      p.drawFunction(curAD, { color: p.c.demand, label: st.adShift ? `${lbl.ad}₂` : lbl.ad, draggable: true, onDrag: (dx) => setState({ adShift: Math.max(-28, Math.min(28, Math.round(st.adShift + dx))) }) });
+      p.drawFunction(curSRAS, { color: p.c.sras, label: st.srasShift ? `${lbl.sras}₂` : lbl.sras, draggable: true, onDrag: (dx) => setState({ srasShift: Math.max(-28, Math.min(28, Math.round(st.srasShift + dx))) }) });
       p.drawPoint(y1, pl1, {
         color: p.c.text, xLabel: Math.abs(gap) < 1.5 ? '' : 'Y₁', yLabel: 'PL₁',
         draggable: true, onDrag: (nx, ny) => {
@@ -454,8 +454,8 @@ export const MACRO_SIMS = {
         p.drawFunction(baseMD, { from: 12, to: 96, color: p.c.ghost, width: 2, dashed: true, label: `${lbl.md}₁` });
       }
 
-      p.drawVertical(st.msPos, { color: p.c.supply, width: 3, label: st.msPos !== 50 ? `${lbl.ms}₂` : lbl.ms, axisLabel: st.msPos !== 50 ? 'Q₂' : 'Q₁' });
-      p.drawFunction(curMD, { from: Math.max(8, 12 + st.mdShift), to: 96, color: p.c.demand, width: 3, label: st.mdShift ? `${lbl.md}₂` : lbl.md });
+      p.drawVertical(st.msPos, { color: p.c.supply, width: 3, label: st.msPos !== 50 ? `${lbl.ms}₂` : lbl.ms, axisLabel: st.msPos !== 50 ? 'Q₂' : 'Q₁', draggable: true, onDrag: (nx) => setState({ msPos: Math.max(22, Math.min(82, Math.round(nx))) }) });
+      p.drawFunction(curMD, { from: Math.max(8, 12 + st.mdShift), to: 96, color: p.c.demand, width: 3, label: st.mdShift ? `${lbl.md}₂` : lbl.md, draggable: true, onDrag: (dx) => setState({ mdShift: Math.max(-22, Math.min(22, Math.round(st.mdShift + dx))) }) });
 
       const iRate = curMD(st.msPos);
       p.drawPoint(st.msPos, iRate, {
@@ -526,7 +526,7 @@ export const MACRO_SIMS = {
       };
 
       p.drawPolyline(drPts, { color: p.c.demand, width: 3.2, label: lbl.dr });
-      p.drawVertical(st.srPos, { color: p.c.supply, width: 3, label: lbl.sr, axisLabel: 'QR' });
+      p.drawVertical(st.srPos, { color: p.c.supply, width: 3, label: lbl.sr, axisLabel: 'QR', draggable: true, onDrag: (nx) => setState({ srPos: Math.max(20, Math.min(90, Math.round(nx))) }) });
 
       const pr = drFn(st.srPos);
       p.drawPoint(st.srPos, pr, {
@@ -600,8 +600,8 @@ export const MACRO_SIMS = {
       if (st.showBaseline && st.dShift !== 0) p.drawFunction(baseD, { color: p.c.ghost, width: 2, dashed: true, label: `${lbl.dlf}₁` });
       if (st.showBaseline && st.sShift !== 0) p.drawFunction(baseS, { color: p.c.ghost, width: 2, dashed: true, label: `${lbl.slf}₁` });
 
-      p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.dlf}₂` : lbl.dlf });
-      p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.slf}₂` : lbl.slf });
+      p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.dlf}₂` : lbl.dlf, draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-26, Math.min(26, Math.round(st.dShift + dx))) }) });
+      p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.slf}₂` : lbl.slf, draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-26, Math.min(26, Math.round(st.sShift + dx))) }) });
 
       const eq = findIntersection(curD, curS, 0, 100) || { x: 50, y: 5 };
       p.drawPoint(eq.x, eq.y, {
@@ -668,8 +668,8 @@ export const MACRO_SIMS = {
       if (st.showBaseline && st.srpcShift !== 0) {
         p.drawFunction(baseSRPC, { from: 1.4, to: 9.4, color: p.c.ghost, width: 2, dashed: true, label: `${lbl.srpc}₁` });
       }
-      p.drawVertical(st.nru, { color: p.c.lras, width: 3, label: lbl.lrpc, axisLabel: 'UN' });
-      p.drawFunction(curSRPC, { from: 1.4, to: 9.4, color: p.c.demand, width: 3, label: st.srpcShift ? `${lbl.srpc}₂` : lbl.srpc });
+      p.drawVertical(st.nru, { color: p.c.lras, width: 3, label: lbl.lrpc, axisLabel: 'UN', draggable: true, onDrag: (nx) => setState({ nru: Math.round(Math.max(3.5, Math.min(7.0, nx)) * 4) / 4 }) });
+      p.drawFunction(curSRPC, { from: 1.4, to: 9.4, color: p.c.demand, width: 3, label: st.srpcShift ? `${lbl.srpc}₂` : lbl.srpc, draggable: true, onDrag: (_, dy) => setState({ srpcShift: Math.round(Math.max(-3.0, Math.min(3.5, st.srpcShift + dy)) * 4) / 4 }) });
 
       const inf = curSRPC(st.uPos);
       p.drawPoint(st.uPos, inf, {
@@ -728,7 +728,7 @@ export const MACRO_SIMS = {
       if (Math.abs(st.capitalTech - 1.0) > 0.01) {
         p.drawFunction(baseFn, { color: p.c.ghost, width: 2, dashed: true, label: 'Y₁' });
       }
-      p.drawFunction(curFn, { color: p.c.green, width: 3.2, label: Math.abs(st.capitalTech - 1.0) > 0.01 ? 'Y₂' : 'Y₁' });
+      p.drawFunction(curFn, { color: p.c.green, width: 3.2, label: Math.abs(st.capitalTech - 1.0) > 0.01 ? 'Y₂' : 'Y₁', draggable: true, onDrag: (_, dy) => setState({ capitalTech: Math.round(Math.max(0.7, Math.min(1.45, st.capitalTech + dy / 50)) * 20) / 20 }) });
 
       const gdp = curFn(st.employment);
       const prodPerWorker = gdp / st.employment;
@@ -790,8 +790,8 @@ export const MACRO_SIMS = {
       if (st.showBaseline && st.dShift !== 0) p.drawFunction(baseD, { color: p.c.ghost, width: 2, dashed: true, label: `${lbl.d}₁` });
       if (st.showBaseline && st.sShift !== 0) p.drawFunction(baseS, { color: p.c.ghost, width: 2, dashed: true, label: `${lbl.s}₁` });
 
-      p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.d}₂` : lbl.d });
-      p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.s}₂` : lbl.s });
+      p.drawFunction(curD, { color: p.c.demand, label: st.dShift ? `${lbl.d}₂` : lbl.d, draggable: true, onDrag: (dx) => setState({ dShift: Math.max(-28, Math.min(28, Math.round(st.dShift + dx))) }) });
+      p.drawFunction(curS, { color: p.c.supply, label: st.sShift ? `${lbl.s}₂` : lbl.s, draggable: true, onDrag: (dx) => setState({ sShift: Math.max(-28, Math.min(28, Math.round(st.sShift + dx))) }) });
 
       const eq = findIntersection(curD, curS, 0, 100) || { x: 50, y: 1.1 };
       p.drawPoint(eq.x, eq.y, {
