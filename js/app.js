@@ -649,7 +649,49 @@ const elHomeView = document.getElementById('home-view');
 const elWorkspaceView = document.getElementById('workspace-view');
 const elHomeGrid = document.getElementById('home-models-grid');
 const elHomeSearch = document.getElementById('home-search-input');
+const elCarouselViewport = document.getElementById('home-carousel-viewport');
+const elCarouselTrack = document.getElementById('home-carousel-track');
+const elCarouselControls = document.getElementById('carousel-controls');
+const elShowcaseCount = document.getElementById('showcase-count');
+const elShowcasePausePill = document.getElementById('showcase-pause-pill');
+const elHeroTyped = document.getElementById('hero-typed-text');
+const btnCarouselToggle = document.getElementById('btn-carousel-toggle');
+
 let homeFilter = 'all';
+let homeViewMode = 'carousel'; // 'carousel' | 'grid'
+let carouselPaused = false;
+let carouselHovered = false;
+let carouselRafId = null;
+let carouselLastTs = 0;
+
+const MODEL_SHORT_CODES = {
+  ppc: 'PPC',
+  utility: 'TU/MU',
+  supply_demand: 'S&D',
+  intl_trade: 'TRADE',
+  production_fn: 'TP/MP',
+  sr_costs: 'SR-COST',
+  lr_costs: 'LRATC',
+  perfect_comp: 'PC',
+  monopoly: 'MONOP',
+  natural_monopoly: 'NAT-M',
+  monop_comp: 'MON-C',
+  game_theory: 'NASH',
+  factor_market: 'LABOR',
+  monopsony: 'MONOP-L',
+  externalities: 'EXT',
+  lorenz: 'GINI',
+  circular_flow: 'CFM',
+  business_cycle: 'CYCLE',
+  adas: 'AD–AS',
+  t_account: 'T-ACCT',
+  money_market: 'MONEY',
+  reserve_market: 'RESV',
+  loanable_funds: 'LOAN',
+  phillips_curve: 'PHILLIPS',
+  agg_prod_fn: 'GROWTH',
+  forex: 'FOREX'
+};
 
 // Build deduplicated directory of all 26 models with their primary course, unit, topic & sub-link
 const MODEL_DIRECTORY = [];
@@ -659,7 +701,6 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
   seenSimIds.add(simId);
   const isMacro = Boolean(MACRO_SIMS[simId]);
   const courseId = isMacro ? 'macro' : 'micro';
-  // Find primary matching topic in that course
   let matchedUnit = CURRICULUM[courseId].units[0];
   let matchedTopic = matchedUnit.topics[0];
   const topicTags = [];
@@ -675,28 +716,37 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
     }
   }
   const title = sim.defaultLabels?.title || sim.defaultLabels?.titleMarket || matchedTopic.title;
+  const unitShort = matchedUnit.number.replace(/Unit\s+/i, 'U');
+  const capability = simId === 'game_theory'
+    ? 'Payoff Matrix'
+    : simId === 't_account'
+      ? 'Balance Sheet'
+      : 'Draggable Graph';
   const haystack = [
-    title, simId, courseId, matchedUnit.number, matchedUnit.title,
+    title, simId, MODEL_SHORT_CODES[simId] || '', courseId, matchedUnit.number, matchedUnit.title,
     matchedTopic.title, matchedTopic.notes, SIM_ALIASES[simId] || '', topicTags.join(' ')
   ].join(' ').toLowerCase();
 
   MODEL_DIRECTORY.push({
     simId,
+    shortCode: MODEL_SHORT_CODES[simId] || simId.slice(0, 5).toUpperCase(),
     courseId,
     courseName: isMacro ? 'AP Macro' : 'AP Micro',
     unitId: matchedUnit.id,
     unitLabel: matchedUnit.number,
+    unitBadge: `${isMacro ? 'MACRO' : 'MICRO'} · ${unitShort}`,
     topicCode: matchedTopic.code,
     title,
     desc: matchedTopic.notes,
-    topicsLabel: topicTags.length ? `Topics ${topicTags.slice(0, 4).join(', ')}` : matchedUnit.number,
+    capability,
+    topicsLabel: topicTags.length ? `Topics ${topicTags.slice(0, 3).join(', ')}` : matchedUnit.number,
     sublink: `#model/${simId}`,
     haystack
   });
 }
 
 function getModelIconSvg(simId) {
-  const wrap = (inner) => `<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v20h20" stroke="#64748b" stroke-width="1.8"/>${inner}</svg>`;
+  const wrap = (inner) => `<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v20h20" stroke="#64748b" stroke-width="1.8"/>${inner}</svg>`;
   const icons = {
     ppc: wrap('<path d="M6 8 Q18 9 21 22" stroke="#2563eb" stroke-width="2.4"/><circle cx="15" cy="14" r="2.2" fill="#16a34a"/>'),
     utility: wrap('<path d="M5 22 Q13 5 23 12" stroke="#2563eb" stroke-width="2.2"/><path d="M6 10 L22 23" stroke="#dc2626" stroke-width="2"/>'),
@@ -705,19 +755,19 @@ function getModelIconSvg(simId) {
     production_fn: wrap('<path d="M5 23 C9 21 11 7 17 8 C20 8.5 22 12 23 14" stroke="#2563eb" stroke-width="2.3"/><path d="M5 20 Q12 10 22 23" stroke="#dc2626" stroke-width="1.8"/>'),
     sr_costs: wrap('<path d="M6 19 Q12 22 22 6" stroke="#dc2626" stroke-width="2.3"/><path d="M7 10 Q14 21 23 13" stroke="#7c3aed" stroke-width="2.1"/>'),
     lr_costs: wrap('<path d="M6 8 Q14 23 23 8" stroke="#7c3aed" stroke-width="2.5"/>'),
-    perfect_comp: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#2563eb" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#2563eb" stroke-width="2"/><path d="M17 19 Q20 20 24 8" stroke="#dc2626" stroke-width="2"/></svg>',
+    perfect_comp: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#2563eb" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#2563eb" stroke-width="2"/><path d="M17 19 Q20 20 24 8" stroke="#dc2626" stroke-width="2"/></svg>',
     monopoly: wrap('<path d="M6 6 L23 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 6 L15 22" stroke="#0891b2" stroke-width="2"/><path d="M7 19 Q14 18 22 7" stroke="#dc2626" stroke-width="2.2"/>'),
     natural_monopoly: wrap('<path d="M6 6 L23 21" stroke="#2563eb" stroke-width="2"/><path d="M8 7 Q12 16 23 18" stroke="#7c3aed" stroke-width="2.2"/><line x1="5" y1="20" x2="23" y2="20" stroke="#dc2626" stroke-width="2.2"/>'),
     monop_comp: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.1"/><path d="M7 11 Q15 22 23 12" stroke="#7c3aed" stroke-width="2.2"/><path d="M8 20 Q15 19 22 7" stroke="#dc2626" stroke-width="2"/>'),
-    game_theory: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#64748b" stroke-width="1.8"/><line x1="14" y1="4" x2="14" y2="24" stroke="#64748b" stroke-width="1.6"/><line x1="4" y1="14" x2="24" y2="14" stroke="#64748b" stroke-width="1.6"/><rect x="15" y="15" width="8" height="8" rx="1.5" fill="rgba(22,163,74,0.28)" stroke="#16a34a" stroke-width="1.5"/></svg>',
-    factor_market: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#0d9488" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#dc2626" stroke-width="2"/><path d="M16 8 L24 20" stroke="#2563eb" stroke-width="2"/></svg>',
+    game_theory: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#64748b" stroke-width="1.8"/><line x1="14" y1="4" x2="14" y2="24" stroke="#64748b" stroke-width="1.6"/><line x1="4" y1="14" x2="24" y2="14" stroke="#64748b" stroke-width="1.6"/><rect x="15" y="15" width="8" height="8" rx="1.5" fill="rgba(22,163,74,0.28)" stroke="#16a34a" stroke-width="1.5"/></svg>',
+    factor_market: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#0d9488" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#dc2626" stroke-width="2"/><path d="M16 8 L24 20" stroke="#2563eb" stroke-width="2"/></svg>',
     monopsony: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.1"/><path d="M6 21 L22 12" stroke="#dc2626" stroke-width="2"/><path d="M6 21 L18 6" stroke="#9333ea" stroke-width="2.2"/>'),
     externalities: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2"/><path d="M6 21 L22 9" stroke="#dc2626" stroke-width="2"/><path d="M6 16 L20 5" stroke="#9333ea" stroke-width="2.2"/>'),
     lorenz: wrap('<path d="M5 23 L23 5" stroke="#64748b" stroke-width="1.7" stroke-dasharray="3 2"/><path d="M5 23 Q19 22 23 5" stroke="#2563eb" stroke-width="2.3"/><path d="M5 23 Q22 23 23 5" stroke="#dc2626" stroke-width="1.9"/>'),
-    circular_flow: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="9" y="3" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><rect x="9" y="20" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><path d="M9 5.5 C3 6 3 22 9 22.5" stroke="#16a34a" stroke-width="2"/><path d="M19 22.5 C25 22 25 6 19 5.5" stroke="#16a34a" stroke-width="2"/></svg>',
+    circular_flow: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="9" y="3" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><rect x="9" y="20" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><path d="M9 5.5 C3 6 3 22 9 22.5" stroke="#16a34a" stroke-width="2"/><path d="M19 22.5 C25 22 25 6 19 5.5" stroke="#16a34a" stroke-width="2"/></svg>',
     business_cycle: wrap('<path d="M5 19 L23 9" stroke="#64748b" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M5 18 Q10 6 14 14 T23 8" stroke="#0d9488" stroke-width="2.4"/>'),
     adas: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#0f172a" stroke-width="2.2"/><path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.2"/>'),
-    t_account: '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#0d9488" stroke-width="2"/><line x1="4" y1="10" x2="24" y2="10" stroke="#0d9488" stroke-width="2"/><line x1="14" y1="10" x2="14" y2="24" stroke="#0d9488" stroke-width="2"/></svg>',
+    t_account: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#0d9488" stroke-width="2"/><line x1="4" y1="10" x2="24" y2="10" stroke="#0d9488" stroke-width="2"/><line x1="14" y1="10" x2="14" y2="24" stroke="#0d9488" stroke-width="2"/></svg>',
     money_market: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#dc2626" stroke-width="2.3"/><path d="M7 7 Q12 18 22 21" stroke="#2563eb" stroke-width="2.3"/>'),
     reserve_market: wrap('<path d="M5 8 H10 L16 19 H23" stroke="#2563eb" stroke-width="2.3"/><line x1="19" y1="5" x2="19" y2="23" stroke="#dc2626" stroke-width="2.3"/>'),
     loanable_funds: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#0d9488"/>'),
@@ -728,43 +778,156 @@ function getModelIconSvg(simId) {
   return icons[simId] || wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.2"/>');
 }
 
-function renderHomeGrid() {
+function buildShowcaseCardHtml(m, idx = 0) {
+  return `
+    <a class="showcase-card ${m.courseId === 'macro' ? 'is-macro' : 'is-micro'}" href="${m.sublink}" style="--i:${Math.min(idx, 18)}">
+      <div class="sc-top">
+        <div class="sc-brand">
+          <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
+          <span class="sc-code">${m.shortCode}</span>
+        </div>
+        <span class="sc-unit-pill">${m.unitBadge}</span>
+      </div>
+      <div class="sc-mid">
+        <div class="sc-title">${m.title}</div>
+        <div class="sc-meta">
+          <span class="course-dot ${m.courseId === 'macro' ? 'macro' : ''}"></span>
+          <span>${m.topicsLabel}</span>
+        </div>
+      </div>
+      <div class="sc-divider"></div>
+      <div class="sc-foot">
+        <span class="sc-cap">${m.capability}</span>
+        <span class="sc-open-pill">Open →</span>
+      </div>
+    </a>
+  `;
+}
+
+function getFilteredHomeModels() {
   const tokens = (elHomeSearch.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const items = MODEL_DIRECTORY.filter((m) => {
+  return MODEL_DIRECTORY.filter((m) => {
     if (homeFilter !== 'all' && m.courseId !== homeFilter) return false;
     if (!tokens.length) return true;
     return tokens.every((tk) => m.haystack.includes(tk));
   });
+}
+
+function stopCarouselLoop() {
+  if (carouselRafId !== null) {
+    cancelAnimationFrame(carouselRafId);
+    carouselRafId = null;
+  }
+}
+
+function startCarouselLoop() {
+  stopCarouselLoop();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  carouselLastTs = 0;
+  const speedPxPerSec = 36;
+  const tick = (ts) => {
+    if (elHomeView.classList.contains('hidden')) {
+      carouselRafId = null;
+      return;
+    }
+    if (!carouselLastTs) carouselLastTs = ts;
+    const dt = Math.min(0.05, (ts - carouselLastTs) / 1000);
+    carouselLastTs = ts;
+    if (!carouselPaused && !carouselHovered && !elCarouselViewport.classList.contains('hidden')) {
+      const half = elCarouselTrack.scrollWidth / 2;
+      if (half > 100) {
+        elCarouselViewport.scrollLeft += speedPxPerSec * dt;
+        if (elCarouselViewport.scrollLeft >= half) {
+          elCarouselViewport.scrollLeft -= half;
+        }
+      }
+    }
+    carouselRafId = requestAnimationFrame(tick);
+  };
+  carouselRafId = requestAnimationFrame(tick);
+}
+
+function renderHomeGrid() {
+  const hasSearch = Boolean((elHomeSearch.value || '').trim());
+  const items = getFilteredHomeModels();
+  elShowcaseCount.textContent = `(${items.length})`;
+
+  const useCarousel = homeViewMode === 'carousel' && !hasSearch && items.length > 0;
+  elCarouselViewport.classList.toggle('hidden', !useCarousel);
+  elCarouselControls.classList.toggle('hidden', !useCarousel);
+  elShowcasePausePill.classList.toggle('hidden', !useCarousel);
+  elHomeGrid.classList.toggle('hidden', useCarousel);
 
   if (!items.length) {
+    stopCarouselLoop();
     elHomeGrid.innerHTML = '<div class="cmd-empty" style="grid-column:1/-1">No models match your search. Try "CFM", "AD-AS", "Phillips", "Nash", or "Supply".</div>';
     return;
   }
 
-  elHomeGrid.innerHTML = items.map((m, idx) => `
-    <a class="model-card ${m.courseId === 'macro' ? 'is-macro' : 'is-micro'}" href="${m.sublink}" style="--i:${Math.min(idx, 18)}">
-      <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
-      <div class="model-card-body">
-        <div class="model-card-title">${m.title}</div>
-        <div class="model-card-sub">
-          <span class="course-dot ${m.courseId === 'macro' ? 'macro' : ''}"></span>
-          <span>${m.courseName}</span>
-          <span class="dot-sep">·</span>
-          <span>${m.unitLabel}</span>
-        </div>
-      </div>
-      <span class="model-card-arrow" aria-hidden="true">→</span>
-    </a>
-  `).join('');
+  if (useCarousel) {
+    const cardsHtml = items.map((m, idx) => buildShowcaseCardHtml(m, idx)).join('');
+    elCarouselTrack.innerHTML = cardsHtml + cardsHtml;
+    elCarouselViewport.scrollLeft = 0;
+    startCarouselLoop();
+  } else {
+    stopCarouselLoop();
+    elHomeGrid.innerHTML = items.map((m, idx) => buildShowcaseCardHtml(m, idx)).join('');
+  }
+}
+
+// Cycling Hero Typewriter Headline (like AuditMAL's animated prompt)
+const HERO_PROMPTS = [
+  'Simulate Supply & Demand?',
+  'Shift Aggregate Demand?',
+  'Graph a Monopoly?',
+  'Explore the Phillips Curve?',
+  'Model the Reserve Market?',
+  'Find Nash Equilibrium?'
+];
+let heroPromptIdx = 0;
+let heroCharIdx = HERO_PROMPTS[0].length;
+let heroDeleting = false;
+let heroTypeTimer = null;
+
+function tickHeroTypewriter() {
+  if (!elHeroTyped || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const full = HERO_PROMPTS[heroPromptIdx];
+  if (!heroDeleting) {
+    heroCharIdx++;
+    elHeroTyped.textContent = full.slice(0, heroCharIdx);
+    if (heroCharIdx >= full.length) {
+      heroDeleting = true;
+      heroTypeTimer = setTimeout(tickHeroTypewriter, 2400);
+      return;
+    }
+    heroTypeTimer = setTimeout(tickHeroTypewriter, 52);
+  } else {
+    heroCharIdx--;
+    elHeroTyped.textContent = full.slice(0, heroCharIdx);
+    if (heroCharIdx <= 0) {
+      heroDeleting = false;
+      heroPromptIdx = (heroPromptIdx + 1) % HERO_PROMPTS.length;
+      heroTypeTimer = setTimeout(tickHeroTypewriter, 320);
+      return;
+    }
+    heroTypeTimer = setTimeout(tickHeroTypewriter, 28);
+  }
 }
 
 function showHome() {
   elHomeView.classList.remove('hidden');
   elWorkspaceView.classList.add('hidden');
   renderHomeGrid();
+  if (!heroTypeTimer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    heroTypeTimer = setTimeout(() => {
+      heroDeleting = true;
+      tickHeroTypewriter();
+    }, 2200);
+  }
 }
 
 function showWorkspace() {
+  stopCarouselLoop();
   elHomeView.classList.add('hidden');
   elWorkspaceView.classList.remove('hidden');
   setTimeout(() => whiteboard.resize(), 40);
@@ -809,6 +972,14 @@ function handleRoute() {
 }
 
 elHomeSearch.addEventListener('input', renderHomeGrid);
+elHomeSearch.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const first = getFilteredHomeModels()[0];
+    if (first) window.location.hash = first.sublink;
+  }
+});
+document.getElementById('home-search-kbd')?.addEventListener('click', openCmdModal);
+
 document.querySelectorAll('.home-filter-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.home-filter-btn').forEach((b) => b.classList.remove('active'));
@@ -816,6 +987,32 @@ document.querySelectorAll('.home-filter-btn').forEach((btn) => {
     homeFilter = btn.dataset.filter;
     renderHomeGrid();
   });
+});
+
+document.querySelectorAll('.view-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.view-tab-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    homeViewMode = btn.dataset.view;
+    renderHomeGrid();
+  });
+});
+
+elCarouselViewport.addEventListener('mouseenter', () => { carouselHovered = true; });
+elCarouselViewport.addEventListener('mouseleave', () => { carouselHovered = false; });
+
+btnCarouselToggle.addEventListener('click', () => {
+  carouselPaused = !carouselPaused;
+  btnCarouselToggle.textContent = carouselPaused ? '▶' : '❚❚';
+  elShowcasePausePill.textContent = carouselPaused ? 'PAUSED' : 'HOVER TO PAUSE';
+});
+
+document.getElementById('btn-carousel-prev').addEventListener('click', () => {
+  elCarouselViewport.scrollBy({ left: -268, behavior: 'smooth' });
+});
+
+document.getElementById('btn-carousel-next').addEventListener('click', () => {
+  elCarouselViewport.scrollBy({ left: 268, behavior: 'smooth' });
 });
 
 // Copy direct shareable sub-link for active model
