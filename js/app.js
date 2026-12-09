@@ -206,12 +206,63 @@ function selectTopic(courseId, unitId, topicCode, updateHash = true) {
 }
 
 /* ================================================================
- * SIMULATOR RENDERING & CONTROLS
+ * SIMULATOR RENDERING, SMOOTH TWEENING & CONTROLS
  * ================================================================ */
+let activeTweenId = null;
+
+function cancelSimTween() {
+  if (activeTweenId !== null) {
+    cancelAnimationFrame(activeTweenId);
+    activeTweenId = null;
+  }
+}
+
 function setSimState(patch) {
+  cancelSimTween();
   state.simState = { ...state.simState, ...patch };
   renderControlsPanel();
   renderActiveSim();
+}
+
+function animateSimState(patch, duration = 280) {
+  cancelSimTween();
+  const startState = { ...state.simState };
+  const targetState = { ...state.simState, ...patch };
+  const numericKeys = Object.keys(patch).filter(
+    (k) => typeof startState[k] === 'number' && typeof patch[k] === 'number' && startState[k] !== patch[k]
+  );
+  const immediate = { ...state.simState };
+  for (const [k, v] of Object.entries(patch)) {
+    if (!numericKeys.includes(k)) immediate[k] = v;
+  }
+  state.simState = immediate;
+  if (!numericKeys.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    state.simState = targetState;
+    renderControlsPanel();
+    renderActiveSim();
+    return;
+  }
+  const t0 = performance.now();
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const step = (now) => {
+    const raw = Math.min(1, (now - t0) / duration);
+    const e = easeOutCubic(raw);
+    const frameState = { ...state.simState };
+    for (const k of numericKeys) {
+      frameState[k] = startState[k] + (targetState[k] - startState[k]) * e;
+    }
+    state.simState = frameState;
+    renderActiveSim();
+    if (raw < 1) {
+      activeTweenId = requestAnimationFrame(step);
+    } else {
+      activeTweenId = null;
+      state.simState = targetState;
+      renderControlsPanel();
+      renderActiveSim();
+    }
+  };
+  activeTweenId = requestAnimationFrame(step);
 }
 
 function renderActiveSim() {
@@ -240,7 +291,7 @@ function renderControlsPanel() {
   elPresetSelect.onchange = (e) => {
     const idx = e.target.value;
     if (idx !== '' && presets[Number(idx)]) {
-      setSimState(presets[Number(idx)].patch);
+      animateSimState(presets[Number(idx)].patch);
     }
   };
 
@@ -308,7 +359,7 @@ function renderControlsPanel() {
       const btn = document.createElement('button');
       btn.className = 'ctrl-action-btn';
       btn.textContent = ctrl.label;
-      btn.addEventListener('click', () => ctrl.onClick(state.simState, setSimState));
+      btn.addEventListener('click', () => ctrl.onClick(state.simState, animateSimState));
       row.appendChild(btn);
     }
 
@@ -414,10 +465,8 @@ document.addEventListener('click', (e) => {
 document.getElementById('btn-reset-sim').addEventListener('click', () => {
   const { topic } = getActiveTopic();
   const sim = ALL_SIMS[state.simId];
-  state.simState = { ...sim.defaultState, ...(topic.preset || {}) };
   state.customLabels = { ...sim.defaultLabels };
-  renderControlsPanel();
-  renderActiveSim();
+  animateSimState({ ...sim.defaultState, ...(topic.preset || {}) });
 });
 
 // Edit Labels Modal
@@ -692,23 +741,19 @@ function renderHomeGrid() {
     return;
   }
 
-  elHomeGrid.innerHTML = items.map((m) => `
-    <a class="model-card" href="${m.sublink}">
-      <div class="model-card-head">
-        <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
-        <div class="model-card-meta">
-          <div class="model-card-top">
-            <span class="badge badge-course ${m.courseId === 'macro' ? 'macro' : ''}">${m.courseName}</span>
-            <span style="font-size:10.5px;font-weight:700;color:var(--text-faint)">${m.topicsLabel}</span>
-          </div>
-          <div class="model-card-title">${m.title}</div>
+  elHomeGrid.innerHTML = items.map((m, idx) => `
+    <a class="model-card ${m.courseId === 'macro' ? 'is-macro' : 'is-micro'}" href="${m.sublink}" style="--i:${Math.min(idx, 18)}">
+      <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
+      <div class="model-card-body">
+        <div class="model-card-title">${m.title}</div>
+        <div class="model-card-sub">
+          <span class="course-dot ${m.courseId === 'macro' ? 'macro' : ''}"></span>
+          <span>${m.courseName}</span>
+          <span class="dot-sep">·</span>
+          <span>${m.unitLabel}</span>
         </div>
       </div>
-      <div class="model-card-desc">${m.desc}</div>
-      <div class="model-card-footer">
-        <span>${m.sublink}</span>
-        <span class="model-card-arrow">Launch →</span>
-      </div>
+      <span class="model-card-arrow" aria-hidden="true">→</span>
     </a>
   `).join('');
 }
