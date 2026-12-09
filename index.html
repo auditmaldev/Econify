@@ -23,10 +23,15 @@
             </svg>
           </div>
           <div>
-            <div class="brand-title">AP Econ Studio</div>
-            <div class="brand-sub">Fall 2026 CED · Micro &amp; Macro</div>
+            <div class="brand-title">Econify</div>
+            <div class="brand-sub">AP Micro &amp; Macro · Fall 2026 CED</div>
           </div>
         </div>
+        <button id="btn-cmd-search" class="cmd-search-trigger" title="Search all AP Micro &amp; Macro models (⌘K)" aria-label="Search all models">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Search any model...</span>
+          <kbd>⌘K</kbd>
+        </button>
       </div>
 
       <div class="topbar-center">
@@ -75,7 +80,7 @@
         </div>
         <div class="sidebar-search">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="topic-search" type="search" placeholder="Search units, topics, models..." autocomplete="off" />
+          <input id="topic-search" type="search" placeholder="Search all Micro &amp; Macro models..." autocomplete="off" />
         </div>
         <div id="curriculum-tree" class="curriculum-tree"></div>
       </aside>
@@ -200,6 +205,18 @@
           <button id="btn-reset-labels" class="mini-btn">Reset Defaults</button>
           <button id="btn-apply-labels" class="primary-btn">Apply Labels</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal: Global Command Palette Model Search (⌘K) -->
+    <div id="cmd-search-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Search all AP Economics models">
+      <div class="cmd-modal-card">
+        <div class="cmd-input-row">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="cmd-search-input" type="search" placeholder="Search any model, graph, or topic (e.g. CFM, AD-AS, Phillips, Nash, Tariff, IOR)..." autocomplete="off" />
+          <kbd class="cmd-esc">ESC</kbd>
+        </div>
+        <div id="cmd-search-results" class="cmd-results"></div>
       </div>
     </div>
 

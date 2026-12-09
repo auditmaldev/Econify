@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ap-econ-studio
+    name: econify
     runtime: static
     buildCommand: ""
     staticPublishPath: .

@@ -50,30 +50,103 @@ function getActiveTopic() {
   return { course, unit: u0, topic: u0.topics[0] };
 }
 
+const SIM_ALIASES = {
+  ppc: 'production possibilities curve frontier opportunity cost comparative advantage',
+  utility: 'total marginal utility tu mu consumer choice',
+  supply_demand: 'supply demand equilibrium surplus shortage elasticity price ceiling floor excise tax subsidy dwl deadweight loss',
+  intl_trade: 'international trade tariff world price imports exports domestic market',
+  production_fn: 'production function tp mp ap diminishing marginal returns labor',
+  sr_costs: 'short run costs mc atc avc afc tc tvc tfc fixed variable',
+  lr_costs: 'long run costs lratc economies diseconomies of scale mes minimum efficient scale',
+  perfect_comp: 'perfect competition side by side market firm shutdown long run entry exit',
+  monopoly: 'monopoly single price discrimination mr mc dwl',
+  natural_monopoly: 'natural monopoly regulation fair return socially optimal lump sum subsidy',
+  monop_comp: 'monopolistic competition excess capacity tangent atc differentiated',
+  game_theory: 'oligopoly game theory payoff matrix nash equilibrium dominant strategy prisoners dilemma cartel',
+  factor_market: 'factor labor market side by side mrp mfc wage least cost',
+  monopsony: 'monopsony labor market mfc minimum wage',
+  externalities: 'externality externalities negative positive production consumption pigouvian tax subsidy msb msc mpb mpc dwl',
+  lorenz: 'lorenz curve gini coefficient income inequality',
+  circular_flow: 'cfm circular flow model gdp households firms leakages injections product factor market',
+  business_cycle: 'business cycle peak trough recession expansion potential real gdp unemployment inflation',
+  adas: 'ad as aggregate demand supply sras lras stagflation recessionary inflationary gap fiscal policy multiplier mpc',
+  t_account: 't account balance sheet bank fractional reserve money multiplier required excess reserves open market',
+  money_market: 'money market ms md nominal interest rate bond prices',
+  reserve_market: 'reserve market ample limited reserves policy rate ior interest on reserves discount rate monetary policy',
+  loanable_funds: 'loanable funds market real interest rate crowding out deficit savings',
+  phillips_curve: 'phillips curve srpc lrpc nru natural rate unemployment inflation',
+  agg_prod_fn: 'aggregate production function economic growth capital technology labor productivity',
+  forex: 'forex foreign exchange market currency appreciation depreciation exchange rate net exports capital flows bop'
+};
+
+const GLOBAL_SEARCH_INDEX = [];
+for (const course of Object.values(CURRICULUM)) {
+  for (const unit of course.units) {
+    for (const topic of unit.topics) {
+      const sim = ALL_SIMS[topic.sim];
+      const simTitle = sim?.defaultLabels?.title || sim?.defaultLabels?.titleMarket || topic.title;
+      const haystack = [
+        course.name, unit.number, unit.title, topic.code, topic.title,
+        topic.sim, simTitle, SIM_ALIASES[topic.sim] || ''
+      ].join(' ').toLowerCase();
+      GLOBAL_SEARCH_INDEX.push({
+        courseId: course.id,
+        courseName: course.name,
+        unitId: unit.id,
+        unitLabel: `${unit.number}: ${unit.title}`,
+        topicCode: topic.code,
+        topicTitle: topic.title,
+        simId: topic.sim,
+        simTitle,
+        haystack
+      });
+    }
+  }
+}
+
+function searchAllModels(rawQuery) {
+  const tokens = rawQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return GLOBAL_SEARCH_INDEX;
+  return GLOBAL_SEARCH_INDEX.filter((item) => tokens.every((tk) => item.haystack.includes(tk)));
+}
+
 /* ================================================================
- * CURRICULUM SIDEBAR TREE
+ * CURRICULUM SIDEBAR TREE (CROSS-COURSE WHEN SEARCHING)
  * ================================================================ */
 function renderSidebar() {
-  const course = CURRICULUM[state.courseId];
-  const q = state.searchQuery.trim().toLowerCase();
+  const q = state.searchQuery.trim();
   elTree.innerHTML = '';
 
+  if (q) {
+    const matches = searchAllModels(q);
+    if (!matches.length) {
+      elTree.innerHTML = '<div class="cmd-empty">No matching models or topics found.</div>';
+      return;
+    }
+    matches.forEach((m) => {
+      const btn = document.createElement('button');
+      const isActive = m.courseId === state.courseId && m.topicCode === state.topicCode;
+      btn.className = `topic-item ${m.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
+      btn.innerHTML = `
+        <span class="topic-code">${m.courseId === 'macro' ? 'MAC' : 'MIC'} ${m.topicCode}</span>
+        <span><strong>${m.topicTitle}</strong><br/><small style="opacity:0.75">${m.simTitle}</small></span>
+      `;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.course-tab').forEach((t) => {
+          t.classList.toggle('active', t.dataset.course === m.courseId);
+        });
+        selectTopic(m.courseId, m.unitId, m.topicCode);
+      });
+      elTree.appendChild(btn);
+    });
+    return;
+  }
+
+  const course = CURRICULUM[state.courseId];
   course.units.forEach((unit) => {
-    const filteredTopics = q
-      ? unit.topics.filter((t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.code.toLowerCase().includes(q) ||
-          unit.title.toLowerCase().includes(q) ||
-          t.sim.toLowerCase().includes(q)
-        )
-      : unit.topics;
-
-    if (q && filteredTopics.length === 0) return;
-
     const group = document.createElement('div');
     group.className = 'unit-group';
-    if (!q && unit.id !== state.unitId) {
-      // Keep active unit expanded; others expanded by default only if searching, else collapsed for clean scan
+    if (unit.id !== state.unitId) {
       group.classList.add('collapsed');
     }
 
@@ -88,7 +161,7 @@ function renderSidebar() {
     const list = document.createElement('div');
     list.className = 'unit-topics';
 
-    filteredTopics.forEach((topic) => {
+    unit.topics.forEach((topic) => {
       const btn = document.createElement('button');
       const isActive = topic.code === state.topicCode && unit.id === state.unitId;
       btn.className = `topic-item ${state.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
@@ -394,12 +467,101 @@ document.getElementById('wb-undo').addEventListener('click', () => whiteboard.un
 document.getElementById('wb-redo').addEventListener('click', () => whiteboard.redo());
 document.getElementById('wb-clear').addEventListener('click', () => whiteboard.clear());
 
-// Keyboard Shortcuts for Whiteboard Undo/Redo & Presentation Exit
+// Global Command Palette Search (⌘K / Ctrl+K)
+const elCmdModal = document.getElementById('cmd-search-modal');
+const elCmdInput = document.getElementById('cmd-search-input');
+const elCmdResults = document.getElementById('cmd-search-results');
+let cmdMatches = [];
+let cmdIndex = 0;
+
+function renderCmdResults(query) {
+  cmdMatches = searchAllModels(query).slice(0, 30);
+  cmdIndex = 0;
+  if (!cmdMatches.length) {
+    elCmdResults.innerHTML = '<div class="cmd-empty">No matching models or topics found.</div>';
+    return;
+  }
+  elCmdResults.innerHTML = cmdMatches.map((m, idx) => `
+    <button class="cmd-item ${idx === 0 ? 'selected' : ''}" data-cmd-idx="${idx}">
+      <div class="cmd-item-main">
+        <span class="cmd-item-title">${m.topicCode} ${m.topicTitle}</span>
+        <span class="cmd-item-sub">${m.simTitle} · ${m.unitLabel}</span>
+      </div>
+      <span class="badge badge-course ${m.courseId === 'macro' ? 'macro' : ''}">${m.courseId === 'macro' ? 'AP Macro' : 'AP Micro'}</span>
+    </button>
+  `).join('');
+
+  elCmdResults.querySelectorAll('.cmd-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = cmdMatches[Number(btn.dataset.cmdIdx)];
+      if (item) pickCmdItem(item);
+    });
+  });
+}
+
+function pickCmdItem(item) {
+  closeCmdModal();
+  document.querySelectorAll('.course-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.course === item.courseId);
+  });
+  selectTopic(item.courseId, item.unitId, item.topicCode);
+}
+
+function openCmdModal() {
+  elCmdModal.classList.remove('hidden');
+  elCmdInput.value = '';
+  renderCmdResults('');
+  setTimeout(() => elCmdInput.focus(), 20);
+}
+
+function closeCmdModal() {
+  elCmdModal.classList.add('hidden');
+}
+
+document.getElementById('btn-cmd-search').addEventListener('click', openCmdModal);
+elCmdModal.addEventListener('click', (e) => {
+  if (e.target === elCmdModal) closeCmdModal();
+});
+elCmdInput.addEventListener('input', (e) => renderCmdResults(e.target.value));
+elCmdInput.addEventListener('keydown', (e) => {
+  if (!cmdMatches.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    cmdIndex = (cmdIndex + 1) % cmdMatches.length;
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    cmdIndex = (cmdIndex - 1 + cmdMatches.length) % cmdMatches.length;
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    pickCmdItem(cmdMatches[cmdIndex]);
+    return;
+  } else {
+    return;
+  }
+  elCmdResults.querySelectorAll('.cmd-item').forEach((el, idx) => {
+    el.classList.toggle('selected', idx === cmdIndex);
+    if (idx === cmdIndex) el.scrollIntoView({ block: 'nearest' });
+  });
+});
+
+// Keyboard Shortcuts: Cmd/Ctrl+K Search, Undo/Redo, Escape
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && document.body.classList.contains('presentation-mode')) {
-    document.body.classList.remove('presentation-mode');
-    btnExitPresent.classList.add('hidden');
-    whiteboard.resize();
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (elCmdModal.classList.contains('hidden')) openCmdModal();
+    else closeCmdModal();
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (!elCmdModal.classList.contains('hidden')) {
+      closeCmdModal();
+      return;
+    }
+    if (document.body.classList.contains('presentation-mode')) {
+      document.body.classList.remove('presentation-mode');
+      btnExitPresent.classList.add('hidden');
+      whiteboard.resize();
+    }
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && state.mode !== 'sim') {
     e.preventDefault();

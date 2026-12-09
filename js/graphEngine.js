@@ -19,9 +19,15 @@ export function svgEl(tag, attrs = {}, text = null) {
 export function getThemeColors() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   return {
-    bg: dark ? '#111827' : '#ffffff',
-    grid: dark ? '#1f2937' : '#e2e8f0',
+    bg: dark ? '#0f172a' : '#fbfdff',
+    paperMinor: dark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(59, 130, 246, 0.08)',
+    paperMajor: dark ? 'rgba(148, 163, 184, 0.17)' : 'rgba(59, 130, 246, 0.17)',
+    grid: dark ? '#1e293b' : '#dbeafe',
     axis: dark ? '#e2e8f0' : '#0f172a',
+    axisY: dark ? '#60a5fa' : '#1d4ed8',
+    axisYSoft: dark ? 'rgba(96, 165, 250, 0.16)' : 'rgba(37, 99, 235, 0.10)',
+    axisX: dark ? '#2dd4bf' : '#0f766e',
+    axisXSoft: dark ? 'rgba(45, 212, 191, 0.16)' : 'rgba(13, 148, 136, 0.10)',
     text: dark ? '#f8fafc' : '#0f172a',
     muted: dark ? '#94a3b8' : '#475569',
     demand: '#2563eb',
@@ -94,31 +100,45 @@ export class EconGraph {
       role: 'img'
     });
 
-    // Defs for arrowheads
+    // Defs for graph paper pattern & color-coded arrowheads
     const defs = svgEl('defs');
+    const patMinor = svgEl('pattern', { id: 'gp-minor', width: 16, height: 16, patternUnits: 'userSpaceOnUse' });
+    patMinor.appendChild(svgEl('path', { d: 'M 16 0 L 0 0 0 16', fill: 'none', stroke: this.colors.paperMinor, 'stroke-width': 1 }));
+    defs.appendChild(patMinor);
+
+    const patMajor = svgEl('pattern', { id: 'gp-major', width: 80, height: 80, patternUnits: 'userSpaceOnUse' });
+    patMajor.appendChild(svgEl('rect', { width: 80, height: 80, fill: 'url(#gp-minor)' }));
+    patMajor.appendChild(svgEl('path', { d: 'M 80 0 L 0 0 0 80', fill: 'none', stroke: this.colors.paperMajor, 'stroke-width': 1.25 }));
+    defs.appendChild(patMajor);
+
     const addMarker = (id, color) => {
       const m = svgEl('marker', {
         id,
         viewBox: '0 0 10 10',
         refX: '8',
         refY: '5',
-        markerWidth: '6',
-        markerHeight: '6',
+        markerWidth: '6.5',
+        markerHeight: '6.5',
         orient: 'auto-start-reverse'
       });
       m.appendChild(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: color }));
       defs.appendChild(m);
     };
     addMarker('arrow-axis', this.colors.axis);
+    addMarker('arrow-y', this.colors.axisY);
+    addMarker('arrow-x', this.colors.axisX);
     addMarker('arrow-accent', this.colors.purple);
     addMarker('arrow-green', this.colors.green);
     addMarker('arrow-red', this.colors.supply);
     addMarker('arrow-blue', this.colors.demand);
     this.svg.appendChild(defs);
 
-    // Background rect for clean PNG exports
+    // Graph-paper background rect for clean screen & PNG exports
     this.svg.appendChild(svgEl('rect', {
       x: 0, y: 0, width, height, fill: this.colors.bg
+    }));
+    this.svg.appendChild(svgEl('rect', {
+      x: 0, y: 0, width, height, fill: 'url(#gp-major)'
     }));
   }
 
@@ -175,40 +195,48 @@ export class EconGraph {
       }
     }
 
-    // Ticks
+    // Ticks (color-coded to match X and Y axes)
     if (showTicks) {
       for (let gx = xMin; gx <= xMax; gx += tickStepX) {
+        gRoot.appendChild(svgEl('line', {
+          x1: sx(gx), y1: y + h, x2: sx(gx), y2: y + h + 4,
+          stroke: c.axisX, 'stroke-width': 1.4
+        }));
         gRoot.appendChild(svgEl('text', {
           x: sx(gx), y: y + h + 16,
-          fill: c.muted, 'font-size': 11, 'text-anchor': 'middle'
+          fill: c.axisX, 'font-size': 11, 'font-weight': 600, 'text-anchor': 'middle'
         }, xFormat(gx)));
       }
       for (let gy = yMin; gy <= yMax; gy += tickStepY) {
+        gRoot.appendChild(svgEl('line', {
+          x1: x - 4, y1: sy(gy), x2: x, y2: sy(gy),
+          stroke: c.axisY, 'stroke-width': 1.4
+        }));
         gRoot.appendChild(svgEl('text', {
           x: x - 8, y: sy(gy) + 4,
-          fill: c.muted, 'font-size': 11, 'text-anchor': 'end'
+          fill: c.axisY, 'font-size': 11, 'font-weight': 600, 'text-anchor': 'end'
         }, yFormat(gy)));
       }
     }
 
-    // Axes (L-shaped with subtle arrows)
+    // Color-Coded Axes (Y-Axis Indigo/Blue, X-Axis Teal/Emerald)
     const yAxisX = xMin < 0 && xMax > 0 ? sx(0) : x;
     const xAxisY = yMin < 0 && yMax > 0 ? sy(0) : y + h;
 
     gRoot.appendChild(svgEl('line', {
-      x1: yAxisX, y1: y + h, x2: yAxisX, y2: y - 8,
-      stroke: c.axis, 'stroke-width': 2.2, 'marker-end': 'url(#arrow-axis)'
+      x1: yAxisX, y1: y + h, x2: yAxisX, y2: y - 10,
+      stroke: c.axisY, 'stroke-width': 2.6, 'marker-end': 'url(#arrow-y)'
     }));
     gRoot.appendChild(svgEl('line', {
-      x1: x, y1: xAxisY, x2: x + w + 10, y2: xAxisY,
-      stroke: c.axis, 'stroke-width': 2.2, 'marker-end': 'url(#arrow-axis)'
+      x1: x, y1: xAxisY, x2: x + w + 12, y2: xAxisY,
+      stroke: c.axisX, 'stroke-width': 2.6, 'marker-end': 'url(#arrow-x)'
     }));
 
     // Origin label
     if (xMin === 0 && yMin === 0) {
       gRoot.appendChild(svgEl('text', {
         x: x - 12, y: y + h + 15,
-        fill: c.muted, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle'
+        fill: c.muted, 'font-size': 11.5, 'font-weight': 700, 'text-anchor': 'middle'
       }, '0'));
     }
 
@@ -220,23 +248,32 @@ export class EconGraph {
       }, title));
     }
 
-    // X-Axis Label
+    // X-Axis Color-Coded Pill Label
+    const xLblY = y + h + (showTicks ? 39 : 35);
+    const xPillW = Math.max(96, xLabel.length * 7.6 + 22);
+    gRoot.appendChild(svgEl('rect', {
+      x: x + w / 2 - xPillW / 2, y: xLblY - 14, width: xPillW, height: 20, rx: 6,
+      fill: c.axisXSoft, stroke: c.axisX, 'stroke-width': 1
+    }));
     gRoot.appendChild(svgEl('text', {
-      x: x + w / 2, y: y + h + (showTicks ? 38 : 34),
-      fill: c.text, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle'
+      x: x + w / 2, y: xLblY,
+      fill: c.axisX, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
     }, xLabel));
 
-    // Y-Axis Label (rotated)
-    const yLabelEl = svgEl('text', {
-      x: x - (showTicks ? 46 : 42),
-      y: y + h / 2,
-      fill: c.text,
-      'font-size': 13.5,
-      'font-weight': 700,
-      'text-anchor': 'middle',
-      transform: `rotate(-90, ${x - (showTicks ? 46 : 42)}, ${y + h / 2})`
-    }, yLabel);
-    gRoot.appendChild(yLabelEl);
+    // Y-Axis Color-Coded Pill Label (rotated)
+    const yLblX = x - (showTicks ? 49 : 44);
+    const yLblY = y + h / 2;
+    const yPillW = Math.max(88, yLabel.length * 7.6 + 22);
+    const yLblGroup = svgEl('g', { transform: `rotate(-90, ${yLblX}, ${yLblY})` });
+    yLblGroup.appendChild(svgEl('rect', {
+      x: yLblX - yPillW / 2, y: yLblY - 14, width: yPillW, height: 20, rx: 6,
+      fill: c.axisYSoft, stroke: c.axisY, 'stroke-width': 1
+    }));
+    yLblGroup.appendChild(svgEl('text', {
+      x: yLblX, y: yLblY,
+      fill: c.axisY, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
+    }, yLabel));
+    gRoot.appendChild(yLblGroup);
 
     gRoot.appendChild(gShade);
     gRoot.appendChild(gCurves);
