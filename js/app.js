@@ -1419,6 +1419,10 @@ function initHomeGridTrail() {
     if (e.pointerType === 'touch') return;
     if (elHomeView.classList.contains('hidden')) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (e.target && e.target.closest('.home-hero-card, .home-showcase-card, .showcase-card, .home-search-box, input, button, a, h1, h2, p, span')) {
+      lastPt = null;
+      return;
+    }
 
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
