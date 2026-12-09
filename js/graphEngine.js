@@ -7,6 +7,33 @@
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+let axisScaleOverrides = {};
+let lastPanelsMeta = [];
+
+export function setAxisScaleOverrides(overrides) {
+  axisScaleOverrides = overrides || {};
+}
+
+export function resetLastPanelsMeta() {
+  lastPanelsMeta = [];
+}
+
+export function getLastPanelsMeta() {
+  return lastPanelsMeta;
+}
+
+function niceStep(rawStep) {
+  if (!Number.isFinite(rawStep) || rawStep <= 0) return 10;
+  const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const norm = rawStep / mag;
+  let nice = 1;
+  if (norm <= 1.5) nice = 1;
+  else if (norm <= 3) nice = 2;
+  else if (norm <= 7) nice = 5;
+  else nice = 10;
+  return Number((nice * mag).toFixed(6));
+}
+
 export function svgEl(tag, attrs = {}, text = null) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -94,6 +121,7 @@ export class EconGraph {
     this.width = width;
     this.height = height;
     this.colors = getThemeColors();
+    this._panelIndex = 0;
     this.svg = svgEl('svg', {
       viewBox: `0 0 ${width} ${height}`,
       xmlns: SVG_NS,
@@ -164,6 +192,55 @@ export class EconGraph {
     yFormat = (v) => String(v),
     xFormat = (v) => String(v)
   }) {
+    const panelIdx = this._panelIndex++;
+    const defaultXMin = xMin;
+    const defaultXMax = xMax;
+    const defaultYMin = yMin;
+    const defaultYMax = yMax;
+    const defaultTickStepX = tickStepX;
+    const defaultTickStepY = tickStepY;
+    const defaultShowTicks = showTicks;
+
+    const ov = axisScaleOverrides[panelIdx];
+    if (ov) {
+      const nextXMin = Number.isFinite(ov.xMin) ? ov.xMin : xMin;
+      const nextXMax = Number.isFinite(ov.xMax) ? ov.xMax : xMax;
+      if (nextXMax > nextXMin) {
+        xMin = nextXMin;
+        xMax = nextXMax;
+      }
+      const nextYMin = Number.isFinite(ov.yMin) ? ov.yMin : yMin;
+      const nextYMax = Number.isFinite(ov.yMax) ? ov.yMax : yMax;
+      if (nextYMax > nextYMin) {
+        yMin = nextYMin;
+        yMax = nextYMax;
+      }
+      if (typeof ov.showTicks === 'boolean') {
+        showTicks = ov.showTicks;
+      }
+      if (Number.isFinite(ov.tickStepX) && ov.tickStepX > 0) {
+        tickStepX = Math.max(ov.tickStepX, (xMax - xMin) / 40);
+      } else if (xMin !== defaultXMin || xMax !== defaultXMax) {
+        tickStepX = niceStep((xMax - xMin) / 5);
+      }
+      if (Number.isFinite(ov.tickStepY) && ov.tickStepY > 0) {
+        tickStepY = Math.max(ov.tickStepY, (yMax - yMin) / 40);
+      } else if (yMin !== defaultYMin || yMax !== defaultYMax) {
+        tickStepY = niceStep((yMax - yMin) / 5);
+      }
+    }
+
+    lastPanelsMeta.push({
+      index: panelIdx,
+      title,
+      xLabel,
+      yLabel,
+      xMin, xMax, yMin, yMax,
+      tickStepX, tickStepY, showTicks,
+      defaultXMin, defaultXMax, defaultYMin, defaultYMax,
+      defaultTickStepX, defaultTickStepY, defaultShowTicks
+    });
+
     const leftPad = x !== null ? x : (showTicks ? 76 : 66);
     const panelW = w !== null ? w : (this.width - leftPad - 40);
     x = leftPad;
@@ -183,15 +260,21 @@ export class EconGraph {
     const gCurves = svgEl('g', { 'clip-path': `url(#${clipId})` });
     const gOverlay = svgEl('g');
 
+    const safeStepX = Math.max(tickStepX, (xMax - xMin) / 45);
+    const safeStepY = Math.max(tickStepY, (yMax - yMin) / 45);
+    const cleanNum = (v) => Number(v.toFixed(4));
+
     // Gridlines
     if (showGrid) {
-      for (let gx = xMin + tickStepX; gx < xMax; gx += tickStepX) {
+      const startGx = Math.ceil((xMin + 1e-9) / safeStepX) * safeStepX;
+      for (let gx = startGx, guard = 0; gx < xMax - 1e-9 && guard < 50; gx += safeStepX, guard++) {
         gRoot.appendChild(svgEl('line', {
           x1: sx(gx), y1: y, x2: sx(gx), y2: y + h,
           stroke: c.grid, 'stroke-width': 1
         }));
       }
-      for (let gy = yMin + tickStepY; gy < yMax; gy += tickStepY) {
+      const startGy = Math.ceil((yMin + 1e-9) / safeStepY) * safeStepY;
+      for (let gy = startGy, guard = 0; gy < yMax - 1e-9 && guard < 50; gy += safeStepY, guard++) {
         gRoot.appendChild(svgEl('line', {
           x1: x, y1: sy(gy), x2: x + w, y2: sy(gy),
           stroke: c.grid, 'stroke-width': 1
@@ -201,25 +284,29 @@ export class EconGraph {
 
     // Ticks (color-coded to match X and Y axes)
     if (showTicks) {
-      for (let gx = xMin; gx <= xMax; gx += tickStepX) {
+      const startTx = Math.ceil((xMin - 1e-9) / safeStepX) * safeStepX;
+      for (let gx = startTx, guard = 0; gx <= xMax + 1e-9 && guard < 50; gx += safeStepX, guard++) {
+        const v = cleanNum(gx);
         gRoot.appendChild(svgEl('line', {
-          x1: sx(gx), y1: y + h, x2: sx(gx), y2: y + h + 4,
+          x1: sx(v), y1: y + h, x2: sx(v), y2: y + h + 4,
           stroke: c.axisX, 'stroke-width': 1.4
         }));
         gRoot.appendChild(svgEl('text', {
-          x: sx(gx), y: y + h + 16,
+          x: sx(v), y: y + h + 16,
           fill: c.axisX, 'font-size': 10.5, 'font-weight': 600, 'text-anchor': 'middle', opacity: 0.85
-        }, xFormat(gx)));
+        }, xFormat(v)));
       }
-      for (let gy = yMin; gy <= yMax; gy += tickStepY) {
+      const startTy = Math.ceil((yMin - 1e-9) / safeStepY) * safeStepY;
+      for (let gy = startTy, guard = 0; gy <= yMax + 1e-9 && guard < 50; gy += safeStepY, guard++) {
+        const v = cleanNum(gy);
         gRoot.appendChild(svgEl('line', {
-          x1: x - 4, y1: sy(gy), x2: x, y2: sy(gy),
+          x1: x - 4, y1: sy(v), x2: x, y2: sy(v),
           stroke: c.axisY, 'stroke-width': 1.4
         }));
         gRoot.appendChild(svgEl('text', {
-          x: x - 8, y: sy(gy) + 4,
+          x: x - 8, y: sy(v) + 4,
           fill: c.axisY, 'font-size': 10.5, 'font-weight': 600, 'text-anchor': 'end', opacity: 0.85
-        }, yFormat(gy)));
+        }, yFormat(v)));
       }
     }
 

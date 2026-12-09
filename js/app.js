@@ -2,6 +2,7 @@ import { CURRICULUM } from './curriculum.js';
 import { MICRO_SIMS } from './simulators/microSims.js';
 import { MACRO_SIMS } from './simulators/macroSims.js';
 import { WhiteboardEngine } from './whiteboard.js';
+import { setAxisScaleOverrides, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
 
@@ -12,6 +13,8 @@ const state = {
   simId: 'supply_demand',
   simState: {},
   customLabels: {},
+  axisScale: {},
+  activeScalePanel: 0,
   mode: 'sim', // 'sim' | 'annotate' | 'whiteboard'
   searchQuery: ''
 };
@@ -23,6 +26,8 @@ const elSimContainer = document.getElementById('sim-container');
 const elMetricsBar = document.getElementById('metrics-bar');
 const elPresetSelect = document.getElementById('preset-select');
 const elControls = document.getElementById('sim-controls');
+const elAxisScaleAccordion = document.getElementById('axis-scale-accordion');
+const elAxisScaleControls = document.getElementById('axis-scale-controls');
 const elNotes = document.getElementById('topic-notes');
 const elCrumbCourse = document.getElementById('crumb-course');
 const elCrumbUnit = document.getElementById('crumb-unit');
@@ -195,6 +200,8 @@ function selectTopic(courseId, unitId, topicCode, updateHash = true) {
   state.simId = sim.id;
   state.simState = { ...sim.defaultState, ...(topic.preset || {}) };
   state.customLabels = { ...sim.defaultLabels };
+  state.axisScale = {};
+  state.activeScalePanel = 0;
 
   if (updateHash) {
     history.replaceState(null, '', `#model/${sim.id}`);
@@ -276,9 +283,11 @@ function animateSimState(patch, duration = 280) {
   activeTweenId = requestAnimationFrame(step);
 }
 
-function renderActiveSim() {
+function renderActiveSim(skipScalePanelRebuild = false) {
   const sim = ALL_SIMS[state.simId];
   if (!sim) return;
+  resetLastPanelsMeta();
+  setAxisScaleOverrides(state.axisScale);
   const metrics = sim.render(elSimContainer, state.simState, state.customLabels, setSimState) || [];
 
   elMetricsBar.innerHTML = metrics.map((m) => `
@@ -288,7 +297,130 @@ function renderActiveSim() {
     </div>
   `).join('');
 
+  if (!skipScalePanelRebuild) {
+    renderAxisScalePanel();
+  }
   whiteboard.resize();
+}
+
+function renderAxisScalePanel() {
+  if (!elAxisScaleAccordion || !elAxisScaleControls) return;
+  const panels = getLastPanelsMeta();
+  if (!panels.length) {
+    elAxisScaleAccordion.classList.add('hidden');
+    return;
+  }
+  elAxisScaleAccordion.classList.remove('hidden');
+  if (state.activeScalePanel >= panels.length) state.activeScalePanel = 0;
+  const p = panels[state.activeScalePanel];
+  const round2 = (v) => Math.round(v * 100) / 100;
+
+  const panelTabsHtml = panels.length > 1
+    ? `<div class="scale-panel-tabs">${panels.map((pm, idx) => `<button type="button" class="scale-panel-btn ${idx === state.activeScalePanel ? 'active' : ''}" data-panel-idx="${idx}">${pm.title || `Panel ${idx + 1}`}</button>`).join('')}</div>`
+    : '';
+
+  elAxisScaleControls.innerHTML = `
+    ${panelTabsHtml}
+    <div class="scale-zoom-row">
+      <button type="button" class="scale-zoom-btn" data-zoom="out" title="Expand axis range (zoom out)">− Zoom Out</button>
+      <button type="button" class="scale-zoom-btn" data-zoom="reset" title="Reset axis scaling to model defaults">1× Reset</button>
+      <button type="button" class="scale-zoom-btn" data-zoom="in" title="Narrow axis range (zoom in)">+ Zoom In</button>
+    </div>
+    <div class="scale-axis-group">
+      <div class="scale-axis-title is-x">X-Axis · ${p.xLabel}</div>
+      <div class="scale-grid">
+        <label class="scale-field">Min<input type="number" step="any" data-scale-key="xMin" value="${round2(p.xMin)}" /></label>
+        <label class="scale-field">Max<input type="number" step="any" data-scale-key="xMax" value="${round2(p.xMax)}" /></label>
+        <label class="scale-field">Step<input type="number" step="any" min="0.01" data-scale-key="tickStepX" value="${round2(p.tickStepX)}" /></label>
+      </div>
+    </div>
+    <div class="scale-axis-group">
+      <div class="scale-axis-title is-y">Y-Axis · ${p.yLabel}</div>
+      <div class="scale-grid">
+        <label class="scale-field">Min<input type="number" step="any" data-scale-key="yMin" value="${round2(p.yMin)}" /></label>
+        <label class="scale-field">Max<input type="number" step="any" data-scale-key="yMax" value="${round2(p.yMax)}" /></label>
+        <label class="scale-field">Step<input type="number" step="any" min="0.01" data-scale-key="tickStepY" value="${round2(p.tickStepY)}" /></label>
+      </div>
+    </div>
+    <label class="ctrl-toggle" style="padding: 2px 4px;">
+      <span>Show Axis Numbers (Ticks)</span>
+      <input type="checkbox" id="scale-show-ticks" ${p.showTicks ? 'checked' : ''} />
+    </label>
+  `;
+
+  elAxisScaleControls.querySelectorAll('.scale-panel-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeScalePanel = Number(btn.dataset.panelIdx);
+      renderAxisScalePanel();
+    });
+  });
+
+  const getOv = (idx) => {
+    if (!state.axisScale[idx]) state.axisScale[idx] = {};
+    return state.axisScale[idx];
+  };
+
+  elAxisScaleControls.querySelectorAll('.scale-zoom-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.zoom;
+      const idx = state.activeScalePanel;
+      if (action === 'reset') {
+        delete state.axisScale[idx];
+        renderActiveSim();
+        return;
+      }
+      const factor = action === 'out' ? 1.25 : 0.8;
+      const xSpan = (p.xMax - p.xMin) * factor;
+      const ySpan = (p.yMax - p.yMin) * factor;
+      const xMid = (p.xMin + p.xMax) / 2;
+      const yMid = (p.yMin + p.yMax) / 2;
+      const ov = getOv(idx);
+      if (p.defaultXMin === 0 && p.xMin === 0) {
+        ov.xMin = 0;
+        ov.xMax = round2(Math.max(1, xSpan));
+      } else {
+        ov.xMin = round2(xMid - xSpan / 2);
+        ov.xMax = round2(xMid + xSpan / 2);
+      }
+      if (p.defaultYMin === 0 && p.yMin === 0) {
+        ov.yMin = 0;
+        ov.yMax = round2(Math.max(1, ySpan));
+      } else {
+        ov.yMin = round2(yMid - ySpan / 2);
+        ov.yMax = round2(yMid + ySpan / 2);
+      }
+      delete ov.tickStepX;
+      delete ov.tickStepY;
+      renderActiveSim();
+    });
+  });
+
+  elAxisScaleControls.querySelectorAll('input[data-scale-key]').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      const key = inp.dataset.scaleKey;
+      const num = parseFloat(inp.value);
+      if (!Number.isFinite(num)) return;
+      const idx = state.activeScalePanel;
+      const ov = getOv(idx);
+      if ((key === 'tickStepX' || key === 'tickStepY') && num <= 0) return;
+      ov[key] = num;
+      const curXMin = Number.isFinite(ov.xMin) ? ov.xMin : p.defaultXMin;
+      const curXMax = Number.isFinite(ov.xMax) ? ov.xMax : p.defaultXMax;
+      const curYMin = Number.isFinite(ov.yMin) ? ov.yMin : p.defaultYMin;
+      const curYMax = Number.isFinite(ov.yMax) ? ov.yMax : p.defaultYMax;
+      if (curXMax <= curXMin || curYMax <= curYMin) return;
+      renderActiveSim(true);
+    });
+  });
+
+  const ticksCb = elAxisScaleControls.querySelector('#scale-show-ticks');
+  if (ticksCb) {
+    ticksCb.addEventListener('change', (e) => {
+      const ov = getOv(state.activeScalePanel);
+      ov.showTicks = e.target.checked;
+      renderActiveSim();
+    });
+  }
 }
 
 function renderControlsPanel() {
@@ -546,11 +678,29 @@ document.getElementById('btn-reset-sim').addEventListener('click', () => {
   const { topic } = getActiveTopic();
   const sim = ALL_SIMS[state.simId];
   state.customLabels = { ...sim.defaultLabels };
+  state.axisScale = {};
+  state.activeScalePanel = 0;
   animateSimState({ ...sim.defaultState, ...(topic.preset || {}) });
 });
 
-// Edit Labels Modal
+// Edit Labels Modal & Edit Axis Scaling Shortcut
 document.getElementById('btn-edit-labels').addEventListener('click', openLabelModal);
+document.getElementById('btn-edit-scale').addEventListener('click', () => {
+  ensureSimInitialized();
+  if (!elHomeView.classList.contains('hidden')) {
+    showWorkspace();
+    setWorkspaceMode('sim');
+  } else if (state.mode === 'whiteboard') {
+    setWorkspaceMode('sim');
+  }
+  elControlsPanel.classList.remove('collapsed');
+  if (elAxisScaleAccordion && !elAxisScaleAccordion.classList.contains('hidden')) {
+    elAxisScaleAccordion.open = true;
+    elAxisScaleAccordion.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const firstInput = elAxisScaleAccordion.querySelector('input[type="number"]');
+    if (firstInput) setTimeout(() => firstInput.focus(), 120);
+  }
+});
 document.getElementById('btn-close-label-modal').addEventListener('click', closeLabelModal);
 elLabelModal.addEventListener('click', (e) => {
   if (e.target === elLabelModal) closeLabelModal();
