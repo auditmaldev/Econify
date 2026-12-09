@@ -146,10 +146,10 @@ export class EconGraph {
    * Create a coordinate panel inside the SVG
    */
   addPanel({
-    x = 64,
-    y = 34,
-    w = this.width - 96,
-    h = this.height - 84,
+    x = 66,
+    y = 42,
+    w = this.width - 104,
+    h = this.height - 94,
     xMin = 0,
     xMax = 100,
     yMin = 0,
@@ -204,7 +204,7 @@ export class EconGraph {
         }));
         gRoot.appendChild(svgEl('text', {
           x: sx(gx), y: y + h + 16,
-          fill: c.axisX, 'font-size': 11, 'font-weight': 600, 'text-anchor': 'middle'
+          fill: c.axisX, 'font-size': 10.5, 'font-weight': 600, 'text-anchor': 'middle', opacity: 0.85
         }, xFormat(gx)));
       }
       for (let gy = yMin; gy <= yMax; gy += tickStepY) {
@@ -214,7 +214,7 @@ export class EconGraph {
         }));
         gRoot.appendChild(svgEl('text', {
           x: x - 8, y: sy(gy) + 4,
-          fill: c.axisY, 'font-size': 11, 'font-weight': 600, 'text-anchor': 'end'
+          fill: c.axisY, 'font-size': 10.5, 'font-weight': 600, 'text-anchor': 'end', opacity: 0.85
         }, yFormat(gy)));
       }
     }
@@ -240,11 +240,11 @@ export class EconGraph {
       }, '0'));
     }
 
-    // Title
+    // Title (generous spacing above top vertical curve labels)
     if (title) {
       gRoot.appendChild(svgEl('text', {
-        x: x + w / 2, y: y - 18,
-        fill: c.text, 'font-size': 16, 'font-weight': 800, 'text-anchor': 'middle'
+        x: x + w / 2, y: y - 22,
+        fill: c.text, 'font-size': 15.5, 'font-weight': 800, 'text-anchor': 'middle'
       }, title));
     }
 
@@ -284,53 +284,80 @@ export class EconGraph {
       parent.appendChild(svgEl('text', {
         'paint-order': 'stroke',
         stroke: c.bg,
-        'stroke-width': 4.5,
+        'stroke-width': 5,
         'stroke-linejoin': 'round',
         ...attrs
       }, text));
+    };
+
+    // Automatic collision avoidance for curve & line labels
+    const placedLabels = [];
+    const placeCurveLabel = (lx, ly, text, color, size = 13, anchor = 'start') => {
+      let cy = Math.max(y + 15, Math.min(y + h - 8, ly));
+      const cx = Math.max(x + 4, Math.min(x + w + 24, lx));
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const hit = placedLabels.find((p) => Math.abs(p.x - cx) < 46 && Math.abs(p.y - cy) < 15);
+        if (!hit) break;
+        cy = attempt % 2 === 0 ? hit.y - 16 : hit.y + 16;
+        cy = Math.max(y + 15, Math.min(y + h - 8, cy));
+      }
+      placedLabels.push({ x: cx, y: cy });
+      crispText(gOverlay, {
+        x: cx, y: cy,
+        fill: color, 'font-size': size, 'font-weight': 800, 'text-anchor': anchor
+      }, text);
     };
 
     const svgNode = this.svg;
     const invX = (px) => xMin + ((px - x) / w) * (xMax - xMin);
     const invY = (py) => yMin + ((y + h - py) / h) * (yMax - yMin);
 
-    const getDataCoords = (ev) => {
-      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-      const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
-      const pt = svgNode.createSVGPoint();
-      pt.x = clientX;
-      pt.y = clientY;
-      const ctm = svgNode.getScreenCTM();
-      if (!ctm) return { vx: xMin, vy: yMin };
-      const local = pt.matrixTransform(ctm.inverse());
-      return {
-        vx: Math.max(xMin, Math.min(xMax, invX(local.x))),
-        vy: Math.max(yMin, Math.min(yMax, invY(local.y)))
-      };
-    };
-
     const bindDrag = (el, cursorStyle, onMove) => {
       const startDrag = (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        const start = getDataCoords(ev);
+        // Capture CTM inverse once at drag start so re-renders detaching svgNode never freeze dragging
+        const ctm = svgNode.getScreenCTM();
+        if (!ctm) return;
+        const ctmInv = ctm.inverse();
+        const coordsFromEvent = (e) => {
+          const src = e.touches && e.touches.length ? e.touches[0]
+            : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
+          const pt = svgNode.createSVGPoint();
+          pt.x = src.clientX;
+          pt.y = src.clientY;
+          const local = pt.matrixTransform(ctmInv);
+          const rawX = invX(local.x);
+          const rawY = invY(local.y);
+          return {
+            vx: Math.max(xMin, Math.min(xMax, rawX)),
+            vy: Math.max(yMin, Math.min(yMax, rawY)),
+            rawVx: rawX,
+            rawVy: rawY
+          };
+        };
+        const start = coordsFromEvent(ev);
         document.body.style.cursor = cursorStyle;
+        document.body.style.userSelect = 'none';
         const move = (mEv) => {
           mEv.preventDefault();
-          const cur = getDataCoords(mEv);
+          const cur = coordsFromEvent(mEv);
           onMove(cur, start);
         };
         const end = () => {
           document.body.style.cursor = '';
+          document.body.style.userSelect = '';
           window.removeEventListener('mousemove', move);
           window.removeEventListener('mouseup', end);
           window.removeEventListener('touchmove', move);
           window.removeEventListener('touchend', end);
+          window.removeEventListener('touchcancel', end);
         };
         window.addEventListener('mousemove', move);
         window.addEventListener('mouseup', end);
         window.addEventListener('touchmove', move, { passive: false });
         window.addEventListener('touchend', end);
+        window.addEventListener('touchcancel', end);
       };
       el.addEventListener('mousedown', startDrag);
       el.addEventListener('touchstart', startDrag, { passive: false });
@@ -341,16 +368,23 @@ export class EconGraph {
 
       shadePolygon(pts, fill, label = '', labelColor = null) {
         if (!pts || pts.length < 3) return;
-        const pointsStr = pts.map(([px, py]) => `${sx(px).toFixed(1)},${sy(py).toFixed(1)}`).join(' ');
+        const screenPts = pts.map(([px, py]) => [sx(px), sy(py)]);
+        const pointsStr = screenPts.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
         gShade.appendChild(svgEl('polygon', { points: pointsStr, fill }));
         if (label) {
-          const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-          const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-          crispText(gOverlay, {
-            x: sx(cx), y: sy(cy) + 4,
-            fill: labelColor || c.text,
-            'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle'
-          }, label);
+          const xs = screenPts.map((p) => p[0]);
+          const ys = screenPts.map((p) => p[1]);
+          const boxW = Math.max(...xs) - Math.min(...xs);
+          const boxH = Math.max(...ys) - Math.min(...ys);
+          if (boxW >= 26 && boxH >= 18) {
+            const cx = xs.reduce((a, v) => a + v, 0) / xs.length;
+            const cy = ys.reduce((a, v) => a + v, 0) / ys.length;
+            crispText(gOverlay, {
+              x: cx, y: cy + 4,
+              fill: labelColor || c.text,
+              'font-size': 11.5, 'font-weight': 800, 'text-anchor': 'middle'
+            }, label);
+          }
         }
       },
 
@@ -363,7 +397,7 @@ export class EconGraph {
         dashed = false,
         label = '',
         labelPos = 'end', // 'end', 'start', or [lx, ly]
-        labelDx = 8,
+        labelDx = 6,
         labelDy = 4,
         draggable = false,
         onDrag = null
@@ -398,11 +432,11 @@ export class EconGraph {
             d,
             fill: 'none',
             stroke: 'transparent',
-            'stroke-width': 18,
+            'stroke-width': 20,
             'stroke-linecap': 'round'
           }));
           bindDrag(curveGroup, 'grabbing', (cur, start) => {
-            onDrag(cur.vx - start.vx, cur.vy - start.vy, cur.vx, cur.vy);
+            onDrag(cur.rawVx - start.rawVx, cur.rawVy - start.rawVy, cur.vx, cur.vy);
           });
         }
         gCurves.appendChild(curveGroup);
@@ -416,19 +450,16 @@ export class EconGraph {
             lx = sx(firstVisible[0]) + labelDx;
             ly = sy(firstVisible[1]) + labelDy;
           } else if (lastVisible) {
-            lx = Math.min(x + w - 4, sx(lastVisible[0]) + labelDx);
+            lx = Math.min(x + w - 2, sx(lastVisible[0]) + labelDx);
             ly = Math.max(y + 16, Math.min(y + h - 10, sy(lastVisible[1]) + labelDy));
           }
           if (lx !== undefined) {
-            crispText(gOverlay, {
-              x: lx, y: ly,
-              fill: color, 'font-size': 13.5, 'font-weight': 800
-            }, label);
+            placeCurveLabel(lx, ly, label, color, 13, 'start');
           }
         }
       },
 
-      drawPolyline(pts, { color = c.demand, width = 2.8, dashed = false, label = '', labelDx = 8, labelDy = 4 } = {}) {
+      drawPolyline(pts, { color = c.demand, width = 2.8, dashed = false, label = '', labelDx = 6, labelDy = 4 } = {}) {
         if (!pts || pts.length < 2) return;
         const d = pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'} ${sx(px).toFixed(1)} ${sy(py).toFixed(1)}`).join(' ');
         gCurves.appendChild(svgEl('path', {
@@ -438,11 +469,7 @@ export class EconGraph {
         }));
         if (label) {
           const last = pts[pts.length - 1];
-          crispText(gOverlay, {
-            x: Math.min(x + w + 4, sx(last[0]) + labelDx),
-            y: Math.max(y + 16, Math.min(y + h - 8, sy(last[1]) + labelDy)),
-            fill: color, 'font-size': 13.5, 'font-weight': 800
-          }, label);
+          placeCurveLabel(sx(last[0]) + labelDx, sy(last[1]) + labelDy, label, color, 13, 'start');
         }
       },
 
@@ -458,21 +485,21 @@ export class EconGraph {
         if (isDrag) {
           vGroup.appendChild(svgEl('line', {
             x1: px, y1: y + 4, x2: px, y2: y + h,
-            stroke: 'transparent', 'stroke-width': 18
+            stroke: 'transparent', 'stroke-width': 20
           }));
           bindDrag(vGroup, 'ew-resize', (cur) => onDrag(cur.vx));
         }
         gCurves.appendChild(vGroup);
         if (label) {
           crispText(gOverlay, {
-            x: px, y: y - 4,
-            fill: color, 'font-size': 13, 'font-weight': 800, 'text-anchor': 'middle'
+            x: px, y: y - 5,
+            fill: color, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
           }, label);
         }
         if (axisLabel) {
           crispText(gOverlay, {
             x: px, y: y + h + 16,
-            fill: c.axisX, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
+            fill: c.axisX, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle', 'stroke-width': 6.5
           }, axisLabel);
         }
       },
@@ -489,21 +516,18 @@ export class EconGraph {
         if (isDrag) {
           hGroup.appendChild(svgEl('line', {
             x1: sx(fromX), y1: py, x2: sx(toX), y2: py,
-            stroke: 'transparent', 'stroke-width': 18
+            stroke: 'transparent', 'stroke-width': 20
           }));
           bindDrag(hGroup, 'ns-resize', (cur) => onDrag(cur.vy));
         }
         gCurves.appendChild(hGroup);
         if (label) {
-          crispText(gOverlay, {
-            x: sx(toX) + 6, y: py + 4,
-            fill: color, 'font-size': 12.5, 'font-weight': 800
-          }, label);
+          placeCurveLabel(sx(toX) + 6, py + 4, label, color, 12.5, 'start');
         }
         if (axisLabel) {
           crispText(gOverlay, {
             x: x - 7, y: py + 4,
-            fill: c.axisY, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'end'
+            fill: c.axisY, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'end', 'stroke-width': 6.5
           }, axisLabel);
         }
       },
@@ -546,7 +570,7 @@ export class EconGraph {
             fill: color, 'fill-opacity': 0.16, stroke: color, 'stroke-width': 1.2, 'stroke-dasharray': '3,2'
           }));
           ptGroup.appendChild(svgEl('circle', {
-            cx: px, cy: py, r: 16, fill: 'transparent'
+            cx: px, cy: py, r: 17, fill: 'transparent'
           }));
         }
 
@@ -563,13 +587,13 @@ export class EconGraph {
         if (xLabel) {
           crispText(gOverlay, {
             x: px, y: y + h + 16,
-            fill: c.axisX, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
+            fill: c.axisX, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle', 'stroke-width': 6.5
           }, xLabel);
         }
         if (yLabel) {
           crispText(gOverlay, {
             x: x - 7, y: py + 4,
-            fill: c.axisY, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'end'
+            fill: c.axisY, 'font-size': 12, 'font-weight': 800, 'text-anchor': 'end', 'stroke-width': 6.5
           }, yLabel);
         }
         if (tag) {

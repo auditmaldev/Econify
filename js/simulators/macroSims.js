@@ -40,9 +40,16 @@ export const MACRO_SIMS = {
     render(container, st, lbl) {
       const c = getThemeColors();
       const svg = svgEl('svg', { viewBox: '0 0 840 490', xmlns: 'http://www.w3.org/2000/svg' });
-      svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 840, height: 490, fill: c.bg }));
 
       const defs = svgEl('defs');
+      const patMinor = svgEl('pattern', { id: 'cfm-minor', width: 16, height: 16, patternUnits: 'userSpaceOnUse' });
+      patMinor.appendChild(svgEl('path', { d: 'M 16 0 L 0 0 0 16', fill: 'none', stroke: c.paperMinor, 'stroke-width': 1 }));
+      defs.appendChild(patMinor);
+      const patMajor = svgEl('pattern', { id: 'cfm-major', width: 80, height: 80, patternUnits: 'userSpaceOnUse' });
+      patMajor.appendChild(svgEl('rect', { width: 80, height: 80, fill: 'url(#cfm-minor)' }));
+      patMajor.appendChild(svgEl('path', { d: 'M 80 0 L 0 0 0 80', fill: 'none', stroke: c.paperMajor, 'stroke-width': 1.25 }));
+      defs.appendChild(patMajor);
+
       const mkArrow = (id, color) => {
         const m = svgEl('marker', { id, viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto' });
         m.appendChild(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: color }));
@@ -53,17 +60,31 @@ export const MACRO_SIMS = {
       mkArrow('cf-inj', '#9333ea');
       svg.appendChild(defs);
 
+      svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 840, height: 490, fill: c.bg }));
+      svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 840, height: 490, fill: 'url(#cfm-major)' }));
+
+      const haloText = (attrs, txt) => {
+        svg.appendChild(svgEl('text', {
+          'paint-order': 'stroke',
+          stroke: c.bg,
+          'stroke-width': 5,
+          'stroke-linejoin': 'round',
+          ...attrs
+        }, txt));
+      };
+
       // Title
-      svg.appendChild(svgEl('text', { x: 420, y: 28, fill: c.text, 'font-size': 17, 'font-weight': 800, 'text-anchor': 'middle' }, lbl.title));
+      haloText({ x: 420, y: 28, fill: c.text, 'font-size': 17, 'font-weight': 800, 'text-anchor': 'middle' }, lbl.title);
 
       // Legend
-      svg.appendChild(svgEl('line', { x1: 235, y1: 44, x2: 265, y2: 44, stroke: '#16a34a', 'stroke-width': 3 }));
-      svg.appendChild(svgEl('text', { x: 272, y: 48, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Money Flow ($)'));
-      svg.appendChild(svgEl('line', { x1: 400, y1: 44, x2: 430, y2: 44, stroke: '#2563eb', 'stroke-width': 3, 'stroke-dasharray': '6,4' }));
-      svg.appendChild(svgEl('text', { x: 437, y: 48, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Real Flow (Goods & Factors)'));
+      svg.appendChild(svgEl('line', { x1: 235, y1: 45, x2: 265, y2: 45, stroke: '#16a34a', 'stroke-width': 3 }));
+      haloText({ x: 272, y: 49, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Money Flow ($)');
+      svg.appendChild(svgEl('line', { x1: 400, y1: 45, x2: 430, y2: 45, stroke: '#2563eb', 'stroke-width': 3, 'stroke-dasharray': '6,4' }));
+      haloText({ x: 437, y: 49, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Real Flow (Goods & Factors)');
 
       const box = (x, y, w, h, title, sub, fill, stroke) => {
         const g = svgEl('g');
+        g.appendChild(svgEl('rect', { x, y, width: w, height: h, rx: 10, fill: c.bg }));
         g.appendChild(svgEl('rect', { x, y, width: w, height: h, rx: 10, fill, stroke, 'stroke-width': 2.2 }));
         g.appendChild(svgEl('text', { x: x + w / 2, y: y + (sub ? h / 2 - 4 : h / 2 + 5), fill: c.text, 'font-size': 13.5, 'font-weight': 800, 'text-anchor': 'middle' }, title));
         if (sub) {
@@ -78,11 +99,11 @@ export const MACRO_SIMS = {
 
       // 4 Core Nodes
       box(315, 68, 210, 56, 'Product Market', 'Goods & Services', softBlue, '#2563eb');
-      box(315, 392, 210, 56, 'Factor Market', 'Land, Labor, Capital', softBlue, '#2563eb');
-      box(52, 224, 175, 66, 'Households', 'Own Resources & Consume', softGreen, '#16a34a');
-      box(613, 224, 175, 66, 'Firms', 'Produce & Pay Income', softGreen, '#16a34a');
+      box(315, 396, 210, 56, 'Factor Market', 'Land, Labor, Capital', softBlue, '#2563eb');
+      box(46, 224, 178, 66, 'Households', 'Own Resources & Consume', softGreen, '#16a34a');
+      box(616, 224, 178, 66, 'Firms', 'Produce & Pay Income', softGreen, '#16a34a');
 
-      // Outer Money Flow (Clockwise: Households -> Product Market -> Firms -> Factor Market -> Households)
+      // Outer Money Flow (Clockwise)
       const path = (d, color, dashed = false, marker = 'url(#cf-money)') => {
         svg.appendChild(svgEl('path', {
           d, fill: 'none', stroke: color, 'stroke-width': 2.8,
@@ -91,41 +112,47 @@ export const MACRO_SIMS = {
         }));
       };
       // Households -> Product Market (Consumption C)
-      path('M 110 224 Q 110 92 310 92', '#16a34a');
-      svg.appendChild(svgEl('text', { x: 145, y: 112, fill: '#16a34a', 'font-size': 12, 'font-weight': 800 }, `Consumption ($${st.C}B)`));
+      path('M 106 224 Q 106 94 310 94', '#16a34a');
+      haloText({ x: 146, y: 84, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, `Consumption ($${st.C}B)`);
       // Product Market -> Firms (Revenue)
-      path('M 525 92 Q 730 92 730 220', '#16a34a');
-      svg.appendChild(svgEl('text', { x: 645, y: 112, fill: '#16a34a', 'font-size': 12, 'font-weight': 800 }, 'Firm Revenue'));
+      path('M 525 94 Q 734 94 734 220', '#16a34a');
+      haloText({ x: 690, y: 84, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, 'Firm Revenue');
       // Firms -> Factor Market (Costs / Wages)
-      path('M 730 290 Q 730 422 529 422', '#16a34a');
-      svg.appendChild(svgEl('text', { x: 632, y: 410, fill: '#16a34a', 'font-size': 12, 'font-weight': 800 }, 'Factor Payments'));
-      // Factor Market -> Households (Income: Wages, Rent, Interest, Profit)
-      path('M 315 422 Q 110 422 110 294', '#16a34a');
-      svg.appendChild(svgEl('text', { x: 102, y: 410, fill: '#16a34a', 'font-size': 12, 'font-weight': 800 }, 'Wages, Rent, Interest, Profit'));
+      path('M 734 290 Q 734 424 529 424', '#16a34a');
+      haloText({ x: 696, y: 444, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, 'Factor Payments');
+      // Factor Market -> Households (Income)
+      path('M 315 424 Q 106 424 106 294', '#16a34a');
+      haloText({ x: 158, y: 444, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, 'Wages, Rent, Interest, Profit');
 
       // Inner Real Flow (Counter-Clockwise)
-      path('M 315 114 Q 185 135 185 220', '#2563eb', true, 'url(#cf-real)');
-      svg.appendChild(svgEl('text', { x: 205, y: 162, fill: '#2563eb', 'font-size': 11, 'font-weight': 700 }, 'Goods & Services'));
-      path('M 655 224 Q 655 135 529 114', '#2563eb', true, 'url(#cf-real)');
-      path('M 185 290 Q 185 380 311 402', '#2563eb', true, 'url(#cf-real)');
-      svg.appendChild(svgEl('text', { x: 202, y: 360, fill: '#2563eb', 'font-size': 11, 'font-weight': 700 }, 'Factors of Prod.'));
-      path('M 525 402 Q 655 380 655 294', '#2563eb', true, 'url(#cf-real)');
+      path('M 315 114 Q 182 136 182 220', '#2563eb', true, 'url(#cf-real)');
+      haloText({ x: 238, y: 162, fill: '#2563eb', 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle' }, 'Goods & Services');
+      path('M 658 224 Q 658 136 529 114', '#2563eb', true, 'url(#cf-real)');
+      path('M 182 290 Q 182 380 311 404', '#2563eb', true, 'url(#cf-real)');
+      haloText({ x: 232, y: 358, fill: '#2563eb', 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle' }, 'Factors of Prod.');
+      path('M 525 404 Q 658 380 658 294', '#2563eb', true, 'url(#cf-real)');
 
-      // Center Leakages & Injections Box
+      // Center Leakages & Injections Box (clean top header + divider + 3 spaced rows)
       if (st.showLeakages) {
-        box(308, 198, 224, 118, 'Leakages ↔ Injections', '', softPurple, '#9333ea');
+        const gLeak = svgEl('g');
+        gLeak.appendChild(svgEl('rect', { x: 288, y: 194, width: 264, height: 122, rx: 12, fill: c.bg }));
+        gLeak.appendChild(svgEl('rect', { x: 288, y: 194, width: 264, height: 122, rx: 12, fill: softPurple, stroke: '#9333ea', 'stroke-width': 2.2 }));
+        gLeak.appendChild(svgEl('text', { x: 420, y: 217, fill: '#7e22ce', 'font-size': 13, 'font-weight': 800, 'text-anchor': 'middle' }, 'Leakages ↔ Injections'));
+        gLeak.appendChild(svgEl('line', { x1: 306, y1: 227, x2: 534, y2: 227, stroke: 'rgba(147,51,234,0.28)', 'stroke-width': 1.2 }));
         const lines = [
           `Gov: Taxes ($${st.T}B) ↔ G ($${st.G}B)`,
           `Financial: Savings ($${st.S}B) ↔ I ($${st.I}B)`,
           `Foreign: Imports ($${st.M}B) ↔ X ($${st.X}B)`
         ];
         lines.forEach((txt, idx) => {
-          svg.appendChild(svgEl('text', {
-            x: 420, y: 244 + idx * 20, fill: c.text, 'font-size': 11.5, 'font-weight': 700, 'text-anchor': 'middle'
+          gLeak.appendChild(svgEl('text', {
+            x: 420, y: 249 + idx * 22, fill: c.text, 'font-size': 11.5, 'font-weight': 700, 'text-anchor': 'middle'
           }, txt));
         });
-        path('M 420 198 L 420 128', '#9333ea', false, 'url(#cf-inj)');
-        svg.appendChild(svgEl('text', { x: 428, y: 168, fill: '#9333ea', 'font-size': 11, 'font-weight': 800 }, 'G + I + X'));
+        svg.appendChild(gLeak);
+
+        path('M 420 194 L 420 128', '#9333ea', false, 'url(#cf-inj)');
+        haloText({ x: 432, y: 164, fill: '#9333ea', 'font-size': 11.5, 'font-weight': 800 }, 'G + I + X');
       }
 
       const nx = st.X - st.M;
