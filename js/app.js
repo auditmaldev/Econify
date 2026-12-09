@@ -1185,7 +1185,124 @@ btnCopyLink.addEventListener('click', async () => {
 // Listen for browser Back/Forward and direct model sub-link clicks
 window.addEventListener('hashchange', handleRoute);
 
+/* ================================================================
+ * HOMEPAGE INTERACTIVE GRID-SQUARE HOVER TRAIL
+ * ================================================================ */
+function initHomeGridTrail() {
+  const canvas = document.getElementById('home-grid-trail');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const CELL = 20;
+  const FADE_MS = 650;
+  const cells = new Map();
+  let rafId = null;
+  let lastPt = null;
+  let width = 0;
+  let height = 0;
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = canvas.clientWidth || window.innerWidth;
+    height = canvas.clientHeight || Math.max(0, window.innerHeight - 54);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+
+  const lightCell = (col, row, now) => {
+    const key = `${col},${row}`;
+    // Smoothly vary hue between Econify blue and teal across the grid
+    const t = ((col * 7 + row * 11) % 20 + 20) % 20 / 19;
+    const r = Math.round(37 + (13 - 37) * t);
+    const g = Math.round(99 + (148 - 99) * t);
+    const b = Math.round(235 + (136 - 235) * t);
+    cells.set(key, { col, row, born: now, rgb: `${r}, ${g}, ${b}` });
+  };
+
+  const render = (now) => {
+    ctx.clearRect(0, 0, width, height);
+    if (elHomeView.classList.contains('hidden')) {
+      cells.clear();
+      rafId = null;
+      return;
+    }
+
+    const scrollTop = elHomeView.scrollTop;
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const fillScale = isDark ? 0.30 : 0.22;
+    const strokeScale = isDark ? 0.56 : 0.44;
+
+    for (const [key, cell] of cells.entries()) {
+      const age = now - cell.born;
+      if (age >= FADE_MS) {
+        cells.delete(key);
+        continue;
+      }
+      const life = 1 - age / FADE_MS;
+      const alpha = life * Math.sqrt(life);
+      const x = cell.col * CELL;
+      const y = cell.row * CELL - scrollTop;
+      if (y < -CELL || y > height + CELL) continue;
+
+      ctx.fillStyle = `rgba(${cell.rgb}, ${(alpha * fillScale).toFixed(3)})`;
+      ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      ctx.strokeStyle = `rgba(${cell.rgb}, ${(alpha * strokeScale).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, CELL - 1, CELL - 1);
+    }
+
+    if (cells.size > 0) {
+      rafId = requestAnimationFrame(render);
+    } else {
+      rafId = null;
+    }
+  };
+
+  const ensureLoop = () => {
+    if (rafId === null) rafId = requestAnimationFrame(render);
+  };
+
+  elHomeView.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    if (elHomeView.classList.contains('hidden')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
+
+    const now = performance.now();
+    const scrollTop = elHomeView.scrollTop;
+
+    if (lastPt) {
+      const dx = x - lastPt.x;
+      const dy = y - lastPt.y;
+      const dist = Math.hypot(dx, dy);
+      const steps = Math.min(24, Math.max(1, Math.ceil(dist / (CELL * 0.55))));
+      for (let i = 1; i <= steps; i++) {
+        const px = lastPt.x + (dx * i) / steps;
+        const py = lastPt.y + (dy * i) / steps;
+        lightCell(Math.floor(px / CELL), Math.floor((py + scrollTop) / CELL), now);
+      }
+    } else {
+      lightCell(Math.floor(x / CELL), Math.floor((y + scrollTop) / CELL), now);
+    }
+
+    lastPt = { x, y };
+    ensureLoop();
+  }, { passive: true });
+
+  elHomeView.addEventListener('pointerleave', () => { lastPt = null; });
+  window.addEventListener('resize', resize);
+}
+
 window.addEventListener('resize', () => whiteboard.resize());
+
+initHomeGridTrail();
 
 // Initialize via Hash Router (opens Homepage by default, or direct #model/<id> sub-link)
 handleRoute();
