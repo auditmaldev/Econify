@@ -714,12 +714,12 @@ export const MICRO_SIMS = {
     render(container, st, lbl, setState) {
       const g = new EconGraph(920, 470);
       const pm = g.addPanel({
-        x: 68, y: 52, w: 365, h: 350,
+        x: 66, y: 52, w: 354, h: 350,
         title: lbl.titleMarket, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0, yMax: 100
       });
       const pf = g.addPanel({
-        x: 508, y: 52, w: 365, h: 350,
+        x: 518, y: 52, w: 354, h: 350,
         title: lbl.titleFirm, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 12, yMin: 0, yMax: 100
       });
@@ -861,7 +861,7 @@ export const MICRO_SIMS = {
       p.drawFunction(MC, { from: 2, to: 90, color: p.c.mc, width: 3, label: lbl.mc, draggable: true, onDrag: (_, dy) => setState({ costShift: Math.max(-12, Math.min(22, Math.round(st.costShift + dy))) }) });
       p.drawFunction(ATC, { from: 8, to: 90, color: p.c.atc, width: 2.6, label: lbl.atc });
 
-      const dragDemand = (_, ny) => setState({ dShift: Math.max(-20, Math.min(20, Math.round(ny + qm - 92))) });
+      const dragDemand = (_, ny) => setState({ dShift: Math.max(-20, Math.min(20, Math.round(ny + (st.priceDiscrim ? qSoc : qm) - 92))) });
       if (st.priceDiscrim) {
         p.drawPoint(qSoc, pSoc, { color: p.c.green, xLabel: 'Qso', yLabel: 'P=MC', draggable: true, onDrag: dragDemand });
       } else {
@@ -1195,12 +1195,12 @@ export const MICRO_SIMS = {
     render(container, st, lbl, setState) {
       const g = new EconGraph(920, 470);
       const pm = g.addPanel({
-        x: 68, y: 52, w: 365, h: 350,
+        x: 66, y: 52, w: 354, h: 350,
         title: lbl.titleMarket, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0, yMax: 100
       });
       const pf = g.addPanel({
-        x: 508, y: 52, w: 365, h: 350,
+        x: 518, y: 52, w: 354, h: 350,
         title: lbl.titleFirm, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0, yMax: 100
       });

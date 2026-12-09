@@ -317,12 +317,19 @@ function renderControlsPanel() {
       const input = row.querySelector('input');
       const valSpan = row.querySelector('.ctrl-val');
       const updateVal = (next) => {
+        cancelSimTween();
         const clamped = Math.max(ctrl.min, Math.min(ctrl.max, Number(next)));
         const rounded = Math.round(clamped * 1000) / 1000;
         input.value = rounded;
         valSpan.textContent = rounded;
         state.simState[ctrl.key] = rounded;
         renderActiveSim();
+        elControls.querySelectorAll('select[data-ctrl-key]').forEach((sel) => {
+          const k = sel.dataset.ctrlKey;
+          if (k in state.simState && sel.value !== String(state.simState[k])) {
+            sel.value = String(state.simState[k]);
+          }
+        });
       };
       input.addEventListener('input', (e) => updateVal(e.target.value));
       row.querySelectorAll('.ctrl-step-btn').forEach((b) => {
@@ -337,6 +344,7 @@ function renderControlsPanel() {
         </label>
       `;
       row.querySelector('input').addEventListener('change', (e) => {
+        cancelSimTween();
         state.simState[ctrl.key] = e.target.checked;
         renderActiveSim();
       });
@@ -344,13 +352,18 @@ function renderControlsPanel() {
       const cur = state.simState[ctrl.key];
       row.innerHTML = `
         <div class="ctrl-top"><span>${ctrl.label}</span></div>
-        <select class="ctrl-select">
+        <select class="ctrl-select" data-ctrl-key="${ctrl.key}">
           ${ctrl.options.map((o) => `<option value="${o.value}" ${o.value === cur ? 'selected' : ''}>${o.label}</option>`).join('')}
         </select>
       `;
       row.querySelector('select').addEventListener('change', (e) => {
-        state.simState[ctrl.key] = e.target.value;
-        renderActiveSim();
+        cancelSimTween();
+        if (typeof ctrl.onChange === 'function') {
+          ctrl.onChange(e.target.value, state.simState, animateSimState);
+        } else {
+          state.simState[ctrl.key] = e.target.value;
+          renderActiveSim();
+        }
       });
     } else if (ctrl.type === 'action') {
       row.style.background = 'transparent';
@@ -376,11 +389,27 @@ function renderControlsPanel() {
 /* ================================================================
  * WORKSPACE MODES (SIMULATE / ANNOTATE / WHITEBOARD)
  * ================================================================ */
+function ensureSimInitialized() {
+  if (!Object.keys(state.simState).length) {
+    selectTopic(state.courseId, state.unitId, state.topicCode, false);
+  }
+}
+
 function setWorkspaceMode(mode) {
+  if (!elHomeView.classList.contains('hidden')) {
+    ensureSimInitialized();
+    showWorkspace();
+  }
   state.mode = mode;
-  document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.seg-btn').forEach((b) => {
+    b.classList.remove('active');
+    b.setAttribute('aria-selected', 'false');
+  });
   const activeBtn = document.getElementById(`mode-${mode}`);
-  if (activeBtn) activeBtn.classList.add('active');
+  if (activeBtn) {
+    activeBtn.classList.add('active');
+    activeBtn.setAttribute('aria-selected', 'true');
+  }
 
   const showWbBar = mode === 'annotate' || mode === 'whiteboard';
   elWbToolbar.classList.toggle('hidden', !showWbBar);
@@ -395,6 +424,8 @@ function setWorkspaceMode(mode) {
  * CUSTOM LABEL EDITOR MODAL
  * ================================================================ */
 function openLabelModal() {
+  ensureSimInitialized();
+  if (!elHomeView.classList.contains('hidden')) showWorkspace();
   elLabelFields.innerHTML = '';
   for (const [key, val] of Object.entries(state.customLabels)) {
     const wrap = document.createElement('label');
@@ -435,7 +466,13 @@ document.getElementById('mode-annotate').addEventListener('click', () => setWork
 document.getElementById('mode-whiteboard').addEventListener('click', () => setWorkspaceMode('whiteboard'));
 
 document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
-  elSidebar.classList.toggle('collapsed');
+  if (!elHomeView.classList.contains('hidden')) {
+    ensureSimInitialized();
+    showWorkspace();
+    elSidebar.classList.remove('collapsed');
+  } else {
+    elSidebar.classList.toggle('collapsed');
+  }
   setTimeout(() => whiteboard.resize(), 220);
 });
 
@@ -463,6 +500,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.getElementById('btn-reset-sim').addEventListener('click', () => {
+  ensureSimInitialized();
   const { topic } = getActiveTopic();
   const sim = ALL_SIMS[state.simId];
   state.customLabels = { ...sim.defaultLabels };
@@ -472,6 +510,15 @@ document.getElementById('btn-reset-sim').addEventListener('click', () => {
 // Edit Labels Modal
 document.getElementById('btn-edit-labels').addEventListener('click', openLabelModal);
 document.getElementById('btn-close-label-modal').addEventListener('click', closeLabelModal);
+elLabelModal.addEventListener('click', (e) => {
+  if (e.target === elLabelModal) closeLabelModal();
+});
+elLabelFields.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    document.getElementById('btn-apply-labels').click();
+  }
+});
 document.getElementById('btn-reset-labels').addEventListener('click', () => {
   state.customLabels = { ...ALL_SIMS[state.simId].defaultLabels };
   openLabelModal();
@@ -487,6 +534,10 @@ document.getElementById('btn-apply-labels').addEventListener('click', () => {
 
 // Export PNG
 document.getElementById('btn-export-png').addEventListener('click', () => {
+  if (!elHomeView.classList.contains('hidden')) {
+    ensureSimInitialized();
+    showWorkspace();
+  }
   const filename = `ap-${state.courseId}-${state.topicCode}-${state.simId}.png`;
   whiteboard.exportPNG(elSimContainer, filename);
 });
@@ -616,7 +667,8 @@ elCmdInput.addEventListener('keydown', (e) => {
   });
 });
 
-// Keyboard Shortcuts: Cmd/Ctrl+K Search, Undo/Redo, Escape
+// Keyboard Shortcuts: Cmd/Ctrl+K Search, Undo/Redo, Whiteboard Tools, Escape
+const WB_SHORTCUTS = { p: 'pen', h: 'highlighter', l: 'line', a: 'arrow', r: 'rect', o: 'ellipse', t: 'text', e: 'eraser' };
 window.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
@@ -625,8 +677,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape') {
+    closeToolsMenu();
     if (!elCmdModal.classList.contains('hidden')) {
       closeCmdModal();
+      return;
+    }
+    if (!elLabelModal.classList.contains('hidden')) {
+      closeLabelModal();
       return;
     }
     if (document.body.classList.contains('presentation-mode')) {
@@ -634,11 +691,29 @@ window.addEventListener('keydown', (e) => {
       btnExitPresent.classList.add('hidden');
       whiteboard.resize();
     }
+    return;
   }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && state.mode !== 'sim') {
-    e.preventDefault();
-    if (e.shiftKey) whiteboard.redo();
-    else whiteboard.undo();
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if (!typing && state.mode !== 'sim') {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) whiteboard.redo();
+      else whiteboard.undo();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      whiteboard.redo();
+      return;
+    }
+    if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+      const mapped = WB_SHORTCUTS[e.key.toLowerCase()];
+      if (mapped) {
+        const btn = document.querySelector(`.wb-tool[data-tool="${mapped}"]`);
+        if (btn) btn.click();
+      }
+    }
   }
 });
 
@@ -693,6 +768,23 @@ const MODEL_SHORT_CODES = {
   forex: 'FOREX'
 };
 
+// Canonical equilibrium topic per model when opened from homepage/sub-link
+const PRIMARY_TOPIC_FOR_SIM = {
+  ppc: '1.3',
+  utility: '1.6',
+  supply_demand: '2.6',
+  perfect_comp: '3.7',
+  monopoly: '4.2',
+  factor_market: '5.3',
+  externalities: '6.2',
+  circular_flow: '2.1',
+  business_cycle: '2.7',
+  adas: '3.5',
+  money_market: '4.5',
+  loanable_funds: '4.7',
+  forex: '6.3'
+};
+
 // Build deduplicated directory of all 26 models with their primary course, unit, topic & sub-link
 const MODEL_DIRECTORY = [];
 const seenSimIds = new Set();
@@ -703,11 +795,12 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
   const courseId = isMacro ? 'macro' : 'micro';
   let matchedUnit = CURRICULUM[courseId].units[0];
   let matchedTopic = matchedUnit.topics[0];
+  const preferredCode = PRIMARY_TOPIC_FOR_SIM[simId];
   const topicTags = [];
   for (const u of CURRICULUM[courseId].units) {
     for (const t of u.topics) {
       if (t.sim === simId) {
-        if (topicTags.length === 0) {
+        if (topicTags.length === 0 || t.code === preferredCode) {
           matchedUnit = u;
           matchedTopic = t;
         }

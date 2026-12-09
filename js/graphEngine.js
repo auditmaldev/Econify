@@ -146,9 +146,9 @@ export class EconGraph {
    * Create a coordinate panel inside the SVG
    */
   addPanel({
-    x = 66,
+    x = null,
     y = 42,
-    w = this.width - 104,
+    w = null,
     h = this.height - 94,
     xMin = 0,
     xMax = 100,
@@ -164,6 +164,10 @@ export class EconGraph {
     yFormat = (v) => String(v),
     xFormat = (v) => String(v)
   }) {
+    const leftPad = x !== null ? x : (showTicks ? 76 : 66);
+    const panelW = w !== null ? w : (this.width - leftPad - 40);
+    x = leftPad;
+    w = panelW;
     const c = this.colors;
     const clipId = `clip-${Math.random().toString(36).slice(2, 8)}`;
     const defs = this.svg.querySelector('defs');
@@ -261,7 +265,8 @@ export class EconGraph {
     }, xLabel));
 
     // Y-Axis Color-Coded Pill Label (rotated)
-    const yLblX = x - (showTicks ? 49 : 44);
+    const sampleTickLen = showTicks ? Math.max(String(yFormat(yMin)).length, String(yFormat(yMax)).length) : 0;
+    const yLblX = Math.max(14, x - (showTicks ? Math.min(x - 14, 34 + sampleTickLen * 5.2) : 44));
     const yLblY = y + h / 2;
     const yPillW = Math.max(88, yLabel.length * 7.6 + 22);
     const yLblGroup = svgEl('g', { transform: `rotate(-90, ${yLblX}, ${yLblY})` });
@@ -290,13 +295,22 @@ export class EconGraph {
       }, text));
     };
 
-    // Automatic collision avoidance for curve & line labels
+    // Automatic collision avoidance & right-edge clamping for curve & line labels
     const placedLabels = [];
+    const graphWidth = this.width;
     const placeCurveLabel = (lx, ly, text, color, size = 13, anchor = 'start') => {
       let cy = Math.max(y + 15, Math.min(y + h - 8, ly));
-      const cx = Math.max(x + 4, Math.min(x + w + 24, lx));
+      let cx = Math.max(x + 4, Math.min(x + w + 20, lx));
+      let finalAnchor = anchor;
+      const estW = text.length * (size * 0.62);
+      const maxRight = Math.min(graphWidth - 8, x + w + 32);
+      if (finalAnchor === 'start' && cx + estW > maxRight) {
+        finalAnchor = 'end';
+        cx = Math.min(x + w - 6, maxRight);
+        if (cy > y + 26) cy -= 7;
+      }
       for (let attempt = 0; attempt < 6; attempt++) {
-        const hit = placedLabels.find((p) => Math.abs(p.x - cx) < 46 && Math.abs(p.y - cy) < 15);
+        const hit = placedLabels.find((p) => Math.abs(p.x - cx) < 52 && Math.abs(p.y - cy) < 15);
         if (!hit) break;
         cy = attempt % 2 === 0 ? hit.y - 16 : hit.y + 16;
         cy = Math.max(y + 15, Math.min(y + h - 8, cy));
@@ -304,7 +318,7 @@ export class EconGraph {
       placedLabels.push({ x: cx, y: cy });
       crispText(gOverlay, {
         x: cx, y: cy,
-        fill: color, 'font-size': size, 'font-weight': 800, 'text-anchor': anchor
+        fill: color, 'font-size': size, 'font-weight': 800, 'text-anchor': finalAnchor
       }, text);
     };
 

@@ -146,6 +146,7 @@ export class WhiteboardEngine {
     this.canvas.addEventListener('touchstart', start, { passive: false });
     window.addEventListener('touchmove', move, { passive: false });
     window.addEventListener('touchend', end);
+    window.addEventListener('touchcancel', end);
 
     this.textInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -370,24 +371,26 @@ export class WhiteboardEngine {
 
     if (this.mode !== 'whiteboard') {
       const svg = simContainer.querySelector('svg');
-      if (svg) {
-        const xml = new XMLSerializer().serializeToString(svg);
-        const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        await new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            const svgRect = svg.getBoundingClientRect();
-            const offsetX = svgRect.left - rect.left;
-            const offsetY = svgRect.top - rect.top;
-            octx.drawImage(img, offsetX, offsetY, svgRect.width, svgRect.height);
-            URL.revokeObjectURL(url);
-            resolve();
-          };
-          img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
-          img.src = url;
-        });
+      if (!svg) {
+        window.alert('PNG export is available for SVG graph simulators and Whiteboard mode. Use your browser Print / Screenshot for interactive tables.');
+        return;
       }
+      const xml = new XMLSerializer().serializeToString(svg);
+      const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const svgRect = svg.getBoundingClientRect();
+          const offsetX = svgRect.left - rect.left;
+          const offsetY = svgRect.top - rect.top;
+          octx.drawImage(img, offsetX, offsetY, svgRect.width, svgRect.height);
+          URL.revokeObjectURL(url);
+          resolve();
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+        img.src = url;
+      });
     }
 
     // Composite whiteboard canvas on top

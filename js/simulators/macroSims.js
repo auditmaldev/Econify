@@ -528,12 +528,17 @@ export const MACRO_SIMS = {
       { type: 'select', key: 'regime', label: 'Banking Reserve Regime', options: [
         { value: 'ample', label: 'Ample Reserves (Flat Floor)' },
         { value: 'limited', label: 'Limited Reserves (Downward-Sloping)' }
-      ]},
+      ], onChange: (val, st, setState) => {
+        if (val === 'ample' && st.srPos < 52) setState({ regime: 'ample', srPos: 74 });
+        else if (val === 'limited' && st.srPos >= 52) setState({ regime: 'limited', srPos: 34 });
+        else setState({ regime: val });
+      }},
       { type: 'slider', key: 'srPos', label: 'Supply of Reserves (SR)', min: 20, max: 90, step: 2 },
       { type: 'slider', key: 'iorRate', label: 'Interest on Reserves (IOR %)', min: 0.5, max: 6.5, step: 0.25 },
       { type: 'slider', key: 'discountRate', label: 'Discount Rate (Upper Bound %)', min: 3.0, max: 9.0, step: 0.25 }
     ],
     render(container, st, lbl, setState) {
+      st.regime = st.srPos >= 52 ? 'ample' : 'limited';
       const g = new EconGraph();
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
@@ -553,7 +558,10 @@ export const MACRO_SIMS = {
       };
 
       p.drawPolyline(drPts, { color: p.c.demand, width: 3.2, label: lbl.dr });
-      p.drawVertical(st.srPos, { color: p.c.supply, width: 3, label: lbl.sr, axisLabel: 'QR', draggable: true, onDrag: (nx) => setState({ srPos: Math.max(20, Math.min(90, Math.round(nx))) }) });
+      p.drawVertical(st.srPos, { color: p.c.supply, width: 3, label: lbl.sr, axisLabel: 'QR', draggable: true, onDrag: (nx) => {
+        const newSr = Math.max(20, Math.min(90, Math.round(nx)));
+        setState({ srPos: newSr, regime: newSr >= 52 ? 'ample' : 'limited' });
+      } });
 
       const pr = drFn(st.srPos);
       p.drawPoint(st.srPos, pr, {
@@ -562,9 +570,9 @@ export const MACRO_SIMS = {
           const newSr = Math.round(Math.max(20, Math.min(90, nx)));
           if (newSr >= 52) {
             const newIor = Math.round(Math.max(0.5, Math.min(6.5, ny)) * 4) / 4;
-            setState({ srPos: newSr, iorRate: newIor });
+            setState({ srPos: newSr, iorRate: newIor, regime: 'ample' });
           } else {
-            setState({ srPos: newSr });
+            setState({ srPos: newSr, regime: 'limited' });
           }
         }
       });
@@ -805,6 +813,7 @@ export const MACRO_SIMS = {
     render(container, st, lbl, setState) {
       const g = new EconGraph();
       const p = g.addPanel({
+        x: 88, w: 632,
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0.5, yMax: 1.7, showTicks: true, tickStepX: 20, tickStepY: 0.2,
         yFormat: (v) => `CA$${v.toFixed(1)}`

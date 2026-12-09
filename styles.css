@@ -1946,4 +1946,5 @@ html, body {
   .controls-panel { width: 270px; }
   .cmd-search-trigger span, .cmd-search-trigger kbd { display: none; }
   .drag-hint { display: none; }
+  .brand-sub { display: none; }
 }
