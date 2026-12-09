@@ -532,7 +532,7 @@ export const CURRICULUM = {
           {
             code: '6.2', title: 'Exchange Rates', sim: 'forex',
             notes: 'Exchange rate is the price of one currency in terms of another. If Currency A appreciates, Currency B simultaneously depreciates.',
-            formulas: ['e(USD/EUR) = 1 / e(EUR/USD)']
+            formulas: ['e(CAD/EUR) = 1 / e(EUR/CAD)']
           },
           {
             code: '6.3', title: 'The Foreign Exchange Market', sim: 'forex',

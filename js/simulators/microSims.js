@@ -184,7 +184,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Supply & Demand Market',
       xLabel: 'Quantity',
-      yLabel: 'Price ($)',
+      yLabel: 'Price (CA$)',
       demand: 'D',
       supply: 'S'
     },
@@ -222,7 +222,7 @@ export const MICRO_SIMS = {
         { value: 'subsidy', label: 'Per-Unit Subsidy' }
       ]},
       { type: 'slider', key: 'policyVal', label: 'Price Ceiling / Floor Level', min: 15, max: 85, step: 1 },
-      { type: 'slider', key: 'taxAmt', label: 'Per-Unit Tax / Subsidy ($)', min: 4, max: 32, step: 2 },
+      { type: 'slider', key: 'taxAmt', label: 'Per-Unit Tax / Subsidy (CA$)', min: 4, max: 32, step: 2 },
       { type: 'toggle', key: 'showSurplus', label: 'Shade CS, PS, Tax & DWL' },
       { type: 'toggle', key: 'showBaseline', label: 'Show Original Baseline Curves' }
     ],
@@ -275,10 +275,10 @@ export const MICRO_SIMS = {
         const ps = 0.5 * qe * Math.max(0, pe - s0);
         const ped = (pe / Math.max(0.1, qe)) / st.dSlope;
         metrics = [
-          { label: 'Equilibrium Price (Pe)', value: `$${r1(pe)}` },
+          { label: 'Equilibrium Price (Pe)', value: `CA$${r1(pe)}` },
           { label: 'Equilibrium Qty (Qe)', value: r1(qe) },
-          { label: 'Consumer Surplus', value: `$${r1(cs)}`, tone: 'pos' },
-          { label: 'Producer Surplus', value: `$${r1(ps)}` },
+          { label: 'Consumer Surplus', value: `CA$${r1(cs)}`, tone: 'pos' },
+          { label: 'Producer Surplus', value: `CA$${r1(ps)}` },
           { label: '|PED| at Eq.', value: `${r2(ped)} (${ped > 1 ? 'Elastic' : ped < 1 ? 'Inelastic' : 'Unit'})` }
         ];
       } else if (st.policy === 'ceiling' || st.policy === 'floor') {
@@ -307,10 +307,10 @@ export const MICRO_SIMS = {
         const dwl = binding ? 0.5 * (qe - qTrans) * Math.abs(curD(qTrans) - curS(qTrans)) : 0;
         const gap = Math.abs(qd - qs);
         metrics = [
-          { label: isCeiling ? 'Price Ceiling' : 'Price Floor', value: `$${pc} (${binding ? 'Binding' : 'Non-Binding'})`, tone: binding ? 'warn' : 'pos' },
+          { label: isCeiling ? 'Price Ceiling' : 'Price Floor', value: `CA$${pc} (${binding ? 'Binding' : 'Non-Binding'})`, tone: binding ? 'warn' : 'pos' },
           { label: isCeiling ? 'Shortage (Qd − Qs)' : 'Surplus (Qs − Qd)', value: binding ? r1(gap) : '0', tone: binding ? 'neg' : 'pos' },
           { label: 'Qty Transacted', value: r1(qTrans) },
-          { label: 'Deadweight Loss', value: `$${r1(dwl)}`, tone: dwl > 0 ? 'neg' : 'pos' }
+          { label: 'Deadweight Loss', value: `CA$${r1(dwl)}`, tone: dwl > 0 ? 'neg' : 'pos' }
         ];
       } else if (st.policy === 'tax') {
         const sTax = (q) => curS(q) + st.taxAmt;
@@ -336,11 +336,11 @@ export const MICRO_SIMS = {
         const dwl = 0.5 * (qe - qt) * st.taxAmt;
         const buyerShare = ((pb - pe) / st.taxAmt) * 100;
         metrics = [
-          { label: 'Buyer Price (Pb)', value: `$${r1(pb)}` },
-          { label: 'Seller Price (Ps)', value: `$${r1(psell)}` },
-          { label: 'Tax Revenue', value: `$${r1(taxRev)}` },
+          { label: 'Buyer Price (Pb)', value: `CA$${r1(pb)}` },
+          { label: 'Seller Price (Ps)', value: `CA$${r1(psell)}` },
+          { label: 'Tax Revenue', value: `CA$${r1(taxRev)}` },
           { label: 'Buyer / Seller Burden', value: `${r1(buyerShare)}% / ${r1(100 - buyerShare)}%` },
-          { label: 'Deadweight Loss', value: `$${r1(dwl)}`, tone: 'neg' }
+          { label: 'Deadweight Loss', value: `CA$${r1(dwl)}`, tone: 'neg' }
         ];
       } else if (st.policy === 'subsidy') {
         const sSub = (q) => curS(q) - st.taxAmt;
@@ -362,10 +362,10 @@ export const MICRO_SIMS = {
         const govCost = st.taxAmt * qsub;
         const dwl = 0.5 * (qsub - qe) * st.taxAmt;
         metrics = [
-          { label: 'Buyer Price (Pb)', value: `$${r1(pb)}`, tone: 'pos' },
-          { label: 'Seller Receives (Ps)', value: `$${r1(psell)}`, tone: 'pos' },
-          { label: 'Gov. Subsidy Cost', value: `$${r1(govCost)}`, tone: 'warn' },
-          { label: 'Deadweight Loss', value: `$${r1(dwl)}`, tone: 'neg' }
+          { label: 'Buyer Price (Pb)', value: `CA$${r1(pb)}`, tone: 'pos' },
+          { label: 'Seller Receives (Ps)', value: `CA$${r1(psell)}`, tone: 'pos' },
+          { label: 'Gov. Subsidy Cost', value: `CA$${r1(govCost)}`, tone: 'warn' },
+          { label: 'Deadweight Loss', value: `CA$${r1(dwl)}`, tone: 'neg' }
         ];
       }
 
@@ -383,7 +383,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Domestic Market & International Trade',
       xLabel: 'Quantity',
-      yLabel: 'Price ($)',
+      yLabel: 'Price (CA$)',
       demand: 'D (Domestic)',
       supply: 'S (Domestic)'
     },
@@ -458,8 +458,8 @@ export const MICRO_SIMS = {
       return [
         { label: 'Trade Status', value: isImporter ? 'Net Importer' : 'Net Exporter' },
         { label: isImporter ? 'Imports (Qd − Qs)' : 'Exports (Qs − Qd)', value: r1(isImporter ? imports : exports) },
-        { label: 'Tariff Revenue', value: `$${r1(tariffRev)}` },
-        { label: 'Deadweight Loss', value: `$${r1(dwl)}`, tone: dwl > 0 ? 'neg' : 'pos' }
+        { label: 'Tariff Revenue', value: `CA$${r1(tariffRev)}` },
+        { label: 'Deadweight Loss', value: `CA$${r1(dwl)}`, tone: dwl > 0 ? 'neg' : 'pos' }
       ];
     }
   },
@@ -536,7 +536,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Short-Run Production Costs',
       xLabel: 'Quantity of Output (Q)',
-      yLabel: 'Cost ($)',
+      yLabel: 'Cost (CA$)',
       mc: 'MC',
       atc: 'ATC',
       avc: 'AVC',
@@ -559,7 +559,7 @@ export const MICRO_SIMS = {
         { value: 'per_unit', label: 'Per-Unit Costs (MC, ATC, AVC, AFC)' },
         { value: 'total', label: 'Total Costs (TC, TVC, TFC)' }
       ]},
-      { type: 'slider', key: 'fixedCost', label: 'Total Fixed Cost (TFC $)', min: 40, max: 240, step: 10 },
+      { type: 'slider', key: 'fixedCost', label: 'Total Fixed Cost (TFC CA$)', min: 40, max: 240, step: 10 },
       { type: 'slider', key: 'wageFactor', label: 'Variable Input Cost Factor', min: 0.6, max: 1.6, step: 0.1 },
       { type: 'slider', key: 'qty', label: 'Inspect Output (Q)', min: 1, max: 10, step: 0.5 }
     ],
@@ -590,23 +590,23 @@ export const MICRO_SIMS = {
         p.drawPoint(st.qty, avc(st.qty), { color: p.c.avc, dropX: false, dropY: false });
       } else {
         const p = g.addPanel({
-          title: 'Total Costs in the Short Run', xLabel: lbl.xLabel, yLabel: 'Total Cost ($)',
+          title: 'Total Costs in the Short Run', xLabel: lbl.xLabel, yLabel: 'Total Cost (CA$)',
           xMin: 0, xMax: 10, yMin: 0, yMax: 700, showTicks: true, tickStepX: 2, tickStepY: 100
         });
         p.drawFunction(tc, { from: 0, to: 10, color: p.c.atc, width: 3, label: 'TC' });
         p.drawFunction(tvc, { from: 0, to: 10, color: p.c.avc, width: 2.8, label: 'TVC' });
         p.drawHorizontal(tfc, { color: p.c.afc, dashed: true, label: 'TFC' });
-        p.drawPoint(st.qty, tc(st.qty), { color: p.c.atc, dropX: true, dropY: true, xLabel: `Q=${st.qty}`, yLabel: `$${r1(tc(st.qty))}`, draggable: true, onDrag: dragQ });
+        p.drawPoint(st.qty, tc(st.qty), { color: p.c.atc, dropX: true, dropY: true, xLabel: `Q=${st.qty}`, yLabel: `CA$${r1(tc(st.qty))}`, draggable: true, onDrag: dragQ });
       }
 
       container.innerHTML = '';
       container.appendChild(g.svg);
       return [
-        { label: 'MC at Q', value: `$${r1(mc(st.qty))}` },
-        { label: 'ATC at Q', value: `$${r1(atc(st.qty))}` },
-        { label: 'AVC at Q', value: `$${r1(avc(st.qty))}` },
-        { label: 'AFC (ATC − AVC)', value: `$${r1(afc(st.qty))}` },
-        { label: 'Total Cost (TC)', value: `$${r1(tc(st.qty))}` }
+        { label: 'MC at Q', value: `CA$${r1(mc(st.qty))}` },
+        { label: 'ATC at Q', value: `CA$${r1(atc(st.qty))}` },
+        { label: 'AVC at Q', value: `CA$${r1(avc(st.qty))}` },
+        { label: 'AFC (ATC − AVC)', value: `CA$${r1(afc(st.qty))}` },
+        { label: 'Total Cost (TC)', value: `CA$${r1(tc(st.qty))}` }
       ];
     }
   },
@@ -619,7 +619,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Long-Run Average Total Cost (LRATC)',
       xLabel: 'Quantity of Output',
-      yLabel: 'Average Cost ($)',
+      yLabel: 'Average Cost (CA$)',
       lratc: 'LRATC'
     },
     defaultState: {
@@ -663,7 +663,7 @@ export const MICRO_SIMS = {
 
       const curC = lratc(st.qty);
       p.drawPoint(st.qty, curC, {
-        color: p.c.atc, xLabel: `Q=${st.qty}`, yLabel: `$${r1(curC)}`,
+        color: p.c.atc, xLabel: `Q=${st.qty}`, yLabel: `CA$${r1(curC)}`,
         draggable: true, onDrag: (nx) => setState({ qty: Math.round(Math.max(10, Math.min(90, nx))) })
       });
 
@@ -673,7 +673,7 @@ export const MICRO_SIMS = {
       return [
         { label: 'Scale Region', value: zone, tone: st.qty < 40 ? 'pos' : st.qty > 60 ? 'neg' : 'warn' },
         { label: 'Output (Q)', value: String(st.qty) },
-        { label: 'LRATC', value: `$${r1(curC)}` },
+        { label: 'LRATC', value: `CA$${r1(curC)}` },
         { label: 'Min. Efficient Scale (MES)', value: 'Q = 40' }
       ];
     }
@@ -688,7 +688,7 @@ export const MICRO_SIMS = {
       titleMarket: 'Market (Industry)',
       titleFirm: 'Representative Firm',
       xLabel: 'Quantity',
-      yLabel: 'Price / Cost ($)'
+      yLabel: 'Price / Cost (CA$)'
     },
     defaultState: {
       dShift: 0,
@@ -778,10 +778,10 @@ export const MICRO_SIMS = {
       container.innerHTML = '';
       container.appendChild(g.svg);
       return [
-        { label: 'Market Price (Pm = Pf)', value: `$${r1(price)}` },
+        { label: 'Market Price (Pm = Pf)', value: `CA$${r1(price)}` },
         { label: 'Firm Output (Qf)', value: shutdown ? '0 (Shutdown)' : r2(qProd) },
-        { label: 'ATC at Qf', value: shutdown ? '—' : `$${r1(atcAtQ)}` },
-        { label: 'Economic Profit', value: `$${r1(profit)}`, tone: profit > 4 ? 'pos' : profit < -4 ? 'neg' : 'warn' },
+        { label: 'ATC at Qf', value: shutdown ? '—' : `CA$${r1(atcAtQ)}` },
+        { label: 'Economic Profit', value: `CA$${r1(profit)}`, tone: profit > 4 ? 'pos' : profit < -4 ? 'neg' : 'warn' },
         { label: 'Firm Decision', value: status }
       ];
     }
@@ -795,7 +795,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Single-Price Monopoly',
       xLabel: 'Quantity',
-      yLabel: 'Price / Cost ($)',
+      yLabel: 'Price / Cost (CA$)',
       d: 'D',
       mr: 'MR',
       mc: 'MC',
@@ -878,9 +878,9 @@ export const MICRO_SIMS = {
       container.appendChild(g.svg);
       return [
         { label: st.priceDiscrim ? 'Output (Qso)' : 'Monopoly Output (Qm)', value: r1(st.priceDiscrim ? qSoc : qm) },
-        { label: st.priceDiscrim ? 'Marginal Price' : 'Monopoly Price (Pm)', value: `$${r1(st.priceDiscrim ? pSoc : pm)}` },
-        { label: 'Economic Profit', value: st.priceDiscrim ? 'Maximized (Captures CS)' : `$${r1(profit)}`, tone: profit >= 0 ? 'pos' : 'neg' },
-        { label: 'Deadweight Loss', value: `$${r1(dwl)}`, tone: dwl > 0 ? 'neg' : 'pos' },
+        { label: st.priceDiscrim ? 'Marginal Price' : 'Monopoly Price (Pm)', value: `CA$${r1(st.priceDiscrim ? pSoc : pm)}` },
+        { label: 'Economic Profit', value: st.priceDiscrim ? 'Maximized (Captures CS)' : `CA$${r1(profit)}`, tone: profit >= 0 ? 'pos' : 'neg' },
+        { label: 'Deadweight Loss', value: `CA$${r1(dwl)}`, tone: dwl > 0 ? 'neg' : 'pos' },
         { label: 'Allocative Efficiency', value: st.priceDiscrim ? 'Yes (P = MC)' : 'No (P > MC)', tone: st.priceDiscrim ? 'pos' : 'warn' }
       ];
     }
@@ -894,7 +894,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Natural Monopoly & Price Regulation',
       xLabel: 'Quantity',
-      yLabel: 'Price / Cost ($)'
+      yLabel: 'Price / Cost (CA$)'
     },
     defaultState: {
       regMode: 'unregulated', // 'unregulated' | 'fair_return' | 'socially_optimal'
@@ -960,8 +960,8 @@ export const MICRO_SIMS = {
       container.appendChild(g.svg);
       return [
         { label: 'Active Output (Q)', value: r1(activeQ) },
-        { label: 'Active Price (P)', value: `$${r1(activeP)}` },
-        { label: 'Firm Profit / Loss', value: `$${r1(profit)}`, tone: profit > 2 ? 'pos' : profit < -2 ? 'neg' : 'warn' },
+        { label: 'Active Price (P)', value: `CA$${r1(activeP)}` },
+        { label: 'Firm Profit / Loss', value: `CA$${r1(profit)}`, tone: profit > 2 ? 'pos' : profit < -2 ? 'neg' : 'warn' },
         { label: 'Subsidy Required?', value: st.regMode === 'socially_optimal' ? 'Yes (Lump-Sum)' : 'No' }
       ];
     }
@@ -975,7 +975,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Monopolistic Competition',
       xLabel: 'Quantity',
-      yLabel: 'Price / Cost ($)'
+      yLabel: 'Price / Cost (CA$)'
     },
     defaultState: {
       dShift: 0,
@@ -1035,8 +1035,8 @@ export const MICRO_SIMS = {
       container.appendChild(g.svg);
       return [
         { label: 'Profit-Max Output (Qm)', value: r1(qm) },
-        { label: 'Price (Pm)', value: `$${r1(pm)}` },
-        { label: 'Economic Profit', value: `$${r1(profit)}`, tone: profit > 4 ? 'pos' : profit < -4 ? 'neg' : 'warn' },
+        { label: 'Price (Pm)', value: `CA$${r1(pm)}` },
+        { label: 'Economic Profit', value: `CA$${r1(profit)}`, tone: profit > 4 ? 'pos' : profit < -4 ? 'neg' : 'warn' },
         { label: 'Excess Capacity (QminATC − Qm)', value: r1(Math.max(0, qMinATC - qm)) }
       ];
     }
@@ -1175,7 +1175,7 @@ export const MICRO_SIMS = {
       titleMarket: 'Labor Market',
       titleFirm: 'Individual Firm (Wage Taker)',
       xLabel: 'Quantity of Labor (Q)',
-      yLabel: 'Wage ($)'
+      yLabel: 'Wage (CA$)'
     },
     defaultState: {
       dShift: 0,
@@ -1231,7 +1231,7 @@ export const MICRO_SIMS = {
       container.innerHTML = '';
       container.appendChild(g.svg);
       return [
-        { label: 'Market Wage (Wm = Wf)', value: `$${r1(wage)}/hr` },
+        { label: 'Market Wage (Wm = Wf)', value: `CA$${r1(wage)}/hr` },
         { label: 'Market Employment (Qm)', value: r1(eq.x) },
         { label: 'Firm Workers Hired (Qf)', value: r1(qf) },
         { label: 'Hiring Rule', value: 'MRP = MFC = W' }
@@ -1247,7 +1247,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Monopsony Labor Market',
       xLabel: 'Quantity of Labor',
-      yLabel: 'Wage ($)'
+      yLabel: 'Wage (CA$)'
     },
     defaultState: {
       mrpShift: 0,
@@ -1291,9 +1291,9 @@ export const MICRO_SIMS = {
       container.innerHTML = '';
       container.appendChild(g.svg);
       return [
-        { label: 'Monopsony Wage (Wm)', value: `$${r1(wm)}`, tone: 'neg' },
+        { label: 'Monopsony Wage (Wm)', value: `CA$${r1(wm)}`, tone: 'neg' },
         { label: 'Monopsony Qty (Qm)', value: r1(qm), tone: 'neg' },
-        { label: 'Competitive Wage (Wc)', value: `$${r1(eqComp.y)}`, tone: 'pos' },
+        { label: 'Competitive Wage (Wc)', value: `CA$${r1(eqComp.y)}`, tone: 'pos' },
         { label: 'Competitive Qty (Qc)', value: r1(eqComp.x), tone: 'pos' }
       ];
     }
@@ -1307,7 +1307,7 @@ export const MICRO_SIMS = {
     defaultLabels: {
       title: 'Market Externalities',
       xLabel: 'Quantity',
-      yLabel: 'Price / Cost / Benefit ($)'
+      yLabel: 'Price / Cost / Benefit (CA$)'
     },
     defaultState: {
       extType: 'neg_prod', // 'neg_prod' | 'pos_cons' | 'neg_cons' | 'pos_prod'
@@ -1327,7 +1327,7 @@ export const MICRO_SIMS = {
         { value: 'neg_cons', label: 'Negative Consumption (MPB > MSB)' },
         { value: 'pos_prod', label: 'Positive Production (MPC > MSC)' }
       ]},
-      { type: 'slider', key: 'extSize', label: 'External Cost / Benefit Magnitude ($)', min: 8, max: 34, step: 2 },
+      { type: 'slider', key: 'extSize', label: 'External Cost / Benefit Magnitude (CA$)', min: 8, max: 34, step: 2 },
       { type: 'toggle', key: 'showDWL', label: 'Shade Deadweight Loss (DWL)' }
     ],
     render(container, st, lbl) {
@@ -1351,16 +1351,16 @@ export const MICRO_SIMS = {
 
       if (st.extType === 'neg_prod') {
         msc = (q) => baseS(q) + st.extSize;
-        policyText = `Per-unit Pigouvian Tax = $${st.extSize}`;
+        policyText = `Per-unit Pigouvian Tax = CA$${st.extSize}`;
       } else if (st.extType === 'pos_cons') {
         msb = (q) => baseD(q) + st.extSize;
-        policyText = `Per-unit Pigouvian Subsidy = $${st.extSize}`;
+        policyText = `Per-unit Pigouvian Subsidy = CA$${st.extSize}`;
       } else if (st.extType === 'neg_cons') {
         msb = (q) => baseD(q) - st.extSize;
-        policyText = `Per-unit Pigouvian Tax = $${st.extSize}`;
+        policyText = `Per-unit Pigouvian Tax = CA$${st.extSize}`;
       } else {
         msc = (q) => baseS(q) - st.extSize;
-        policyText = `Per-unit Pigouvian Subsidy = $${st.extSize}`;
+        policyText = `Per-unit Pigouvian Subsidy = CA$${st.extSize}`;
       }
 
       const eqM = findIntersection(mpb, mpc, 0, 100) || { x: 50, y: 50 };
@@ -1394,7 +1394,7 @@ export const MICRO_SIMS = {
         { label: 'Market Failure', value: failure, tone: 'neg' },
         { label: 'Market Qty (Qm)', value: r1(eqM.x) },
         { label: 'Socially Optimal (Qs)', value: r1(eqS.x), tone: 'pos' },
-        { label: 'Deadweight Loss', value: `$${r1(dwl)}`, tone: 'warn' },
+        { label: 'Deadweight Loss', value: `CA$${r1(dwl)}`, tone: 'warn' },
         { label: 'Corrective Policy', value: policyText }
       ];
     }

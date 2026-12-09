@@ -2,7 +2,7 @@ import { EconGraph, findIntersection, svgEl, getThemeColors } from '../graphEngi
 
 const r1 = (n) => (Number.isFinite(n) ? Number(n).toFixed(1) : '—');
 const r2 = (n) => (Number.isFinite(n) ? Number(n).toFixed(2) : '—');
-const fmtMoney = (n) => `$${Math.round(n).toLocaleString()}`;
+const fmtMoney = (n) => `CA$${Math.round(n).toLocaleString()}`;
 
 export const MACRO_SIMS = {
   /* ================================================================
@@ -30,11 +30,11 @@ export const MACRO_SIMS = {
       { name: 'Trade Surplus (X > M)', patch: { C: 1400, I: 400, G: 450, X: 420, M: 240, T: 420, S: 380, showLeakages: true } }
     ],
     controls: [
-      { type: 'slider', key: 'C', label: 'Consumption (C) ($B)', min: 600, max: 2200, step: 50 },
-      { type: 'slider', key: 'I', label: 'Investment (I) ($B)', min: 0, max: 900, step: 25 },
-      { type: 'slider', key: 'G', label: 'Gov. Purchases (G) ($B)', min: 0, max: 900, step: 25 },
-      { type: 'slider', key: 'X', label: 'Exports (X) ($B)', min: 0, max: 600, step: 20 },
-      { type: 'slider', key: 'M', label: 'Imports (M) ($B)', min: 0, max: 600, step: 20 },
+      { type: 'slider', key: 'C', label: 'Consumption (C) (CA$B)', min: 600, max: 2200, step: 50 },
+      { type: 'slider', key: 'I', label: 'Investment (I) (CA$B)', min: 0, max: 900, step: 25 },
+      { type: 'slider', key: 'G', label: 'Gov. Purchases (G) (CA$B)', min: 0, max: 900, step: 25 },
+      { type: 'slider', key: 'X', label: 'Exports (X) (CA$B)', min: 0, max: 600, step: 20 },
+      { type: 'slider', key: 'M', label: 'Imports (M) (CA$B)', min: 0, max: 600, step: 20 },
       { type: 'toggle', key: 'showLeakages', label: 'Show Leakages & Injections (Gov/Fin/Foreign)' }
     ],
     render(container, st, lbl) {
@@ -78,7 +78,7 @@ export const MACRO_SIMS = {
 
       // Legend
       svg.appendChild(svgEl('line', { x1: 235, y1: 45, x2: 265, y2: 45, stroke: '#16a34a', 'stroke-width': 3 }));
-      haloText({ x: 272, y: 49, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Money Flow ($)');
+      haloText({ x: 272, y: 49, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Money Flow (CA$)');
       svg.appendChild(svgEl('line', { x1: 400, y1: 45, x2: 430, y2: 45, stroke: '#2563eb', 'stroke-width': 3, 'stroke-dasharray': '6,4' }));
       haloText({ x: 437, y: 49, fill: c.muted, 'font-size': 11.5, 'font-weight': 700 }, 'Real Flow (Goods & Factors)');
 
@@ -113,7 +113,7 @@ export const MACRO_SIMS = {
       };
       // Households -> Product Market (Consumption C)
       path('M 106 224 Q 106 94 310 94', '#16a34a');
-      haloText({ x: 146, y: 84, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, `Consumption ($${st.C}B)`);
+      haloText({ x: 146, y: 84, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, `Consumption (CA$${st.C}B)`);
       // Product Market -> Firms (Revenue)
       path('M 525 94 Q 734 94 734 220', '#16a34a');
       haloText({ x: 690, y: 84, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, 'Firm Revenue');
@@ -140,9 +140,9 @@ export const MACRO_SIMS = {
         gLeak.appendChild(svgEl('text', { x: 420, y: 217, fill: '#7e22ce', 'font-size': 13, 'font-weight': 800, 'text-anchor': 'middle' }, 'Leakages ↔ Injections'));
         gLeak.appendChild(svgEl('line', { x1: 306, y1: 227, x2: 534, y2: 227, stroke: 'rgba(147,51,234,0.28)', 'stroke-width': 1.2 }));
         const lines = [
-          `Gov: Taxes ($${st.T}B) ↔ G ($${st.G}B)`,
-          `Financial: Savings ($${st.S}B) ↔ I ($${st.I}B)`,
-          `Foreign: Imports ($${st.M}B) ↔ X ($${st.X}B)`
+          `Gov: Taxes (CA$${st.T}B) ↔ G (CA$${st.G}B)`,
+          `Financial: Savings (CA$${st.S}B) ↔ I (CA$${st.I}B)`,
+          `Foreign: Imports (CA$${st.M}B) ↔ X (CA$${st.X}B)`
         ];
         lines.forEach((txt, idx) => {
           gLeak.appendChild(svgEl('text', {
@@ -163,10 +163,10 @@ export const MACRO_SIMS = {
       container.innerHTML = '';
       container.appendChild(svg);
       return [
-        { label: 'GDP = C + I + G + NX', value: `$${gdp.toLocaleString()}B`, tone: 'pos' },
-        { label: 'Net Exports (X − M)', value: `${nx >= 0 ? '+' : '−'}$${Math.abs(nx)}B`, tone: nx >= 0 ? 'pos' : 'neg' },
-        { label: 'Total Injections (I+G+X)', value: `$${injections}B` },
-        { label: 'Total Leakages (S+T+M)', value: `$${leakages}B` }
+        { label: 'GDP = C + I + G + NX', value: `CA$${gdp.toLocaleString()}B`, tone: 'pos' },
+        { label: 'Net Exports (X − M)', value: `${nx >= 0 ? '+' : '−'}CA$${Math.abs(nx)}B`, tone: nx >= 0 ? 'pos' : 'neg' },
+        { label: 'Total Injections (I+G+X)', value: `CA$${injections}B` },
+        { label: 'Total Leakages (S+T+M)', value: `CA$${leakages}B` }
       ];
     }
   },
@@ -355,20 +355,20 @@ export const MACRO_SIMS = {
     },
     presets: [
       { name: 'AP CED Bank A Baseline', patch: { deposits: 100000, rrPct: 10, extraER: 5000, equity: 0, shockType: 'none', shockAmt: 10000 } },
-      { name: 'New Cash Deposit (+$10k)', patch: { deposits: 100000, rrPct: 10, extraER: 5000, equity: 0, shockType: 'deposit', shockAmt: 10000 } },
-      { name: 'Fed Open Market Purchase (+$10k)', patch: { deposits: 100000, rrPct: 10, extraER: 5000, equity: 0, shockType: 'omp_buy', shockAmt: 10000 } },
+      { name: 'New Cash Deposit (+CA$10k)', patch: { deposits: 100000, rrPct: 10, extraER: 5000, equity: 0, shockType: 'deposit', shockAmt: 10000 } },
+      { name: 'Fed Open Market Purchase (+CA$10k)', patch: { deposits: 100000, rrPct: 10, extraER: 5000, equity: 0, shockType: 'omp_buy', shockAmt: 10000 } },
       { name: 'Higher Reserve Req. (20%)', patch: { deposits: 100000, rrPct: 20, extraER: 0, equity: 0, shockType: 'none', shockAmt: 10000 } }
     ],
     controls: [
-      { type: 'slider', key: 'deposits', label: 'Initial Demand Deposits ($)', min: 20000, max: 200000, step: 10000 },
+      { type: 'slider', key: 'deposits', label: 'Initial Demand Deposits (CA$)', min: 20000, max: 200000, step: 10000 },
       { type: 'slider', key: 'rrPct', label: 'Reserve Requirement (%)', min: 5, max: 25, step: 5 },
-      { type: 'slider', key: 'extraER', label: 'Initial Excess Reserves ($)', min: 0, max: 25000, step: 1000 },
+      { type: 'slider', key: 'extraER', label: 'Initial Excess Reserves (CA$)', min: 0, max: 25000, step: 1000 },
       { type: 'select', key: 'shockType', label: 'Banking Shock', options: [
         { value: 'none', label: 'No Shock (Baseline)' },
         { value: 'deposit', label: 'Customer Cash Deposit (+DD)' },
         { value: 'omp_buy', label: 'Fed Buys Bonds from Bank (+ER)' }
       ]},
-      { type: 'slider', key: 'shockAmt', label: 'Shock Amount ($)', min: 2000, max: 40000, step: 2000 }
+      { type: 'slider', key: 'shockAmt', label: 'Shock Amount (CA$)', min: 2000, max: 40000, step: 2000 }
     ],
     render(container, st, lbl) {
       const rrRate = st.rrPct / 100;
@@ -782,7 +782,7 @@ export const MACRO_SIMS = {
     defaultLabels: {
       title: 'Foreign Exchange Market (Market for Euros)',
       xLabel: 'Quantity of Euros (€)',
-      yLabel: 'Exchange Rate (USD per Euro)',
+      yLabel: 'Exchange Rate (CAD per Euro)',
       d: 'D€',
       s: 'S€'
     },
@@ -794,7 +794,7 @@ export const MACRO_SIMS = {
     presets: [
       { name: 'Forex Equilibrium', patch: { dShift: 0, sShift: 0 } },
       { name: 'EU Real Interest Rate ↑ (Euro Appreciates)', patch: { dShift: 18, sShift: -12 } },
-      { name: 'US Demand for EU Goods ↑ (D€ ↑)', patch: { dShift: 22, sShift: 0 } },
+      { name: 'Canadian Demand for EU Goods ↑ (D€ ↑)', patch: { dShift: 22, sShift: 0 } },
       { name: 'EU Inflation ↑ (Euro Depreciates)', patch: { dShift: -14, sShift: 16 } }
     ],
     controls: [
@@ -807,7 +807,7 @@ export const MACRO_SIMS = {
       const p = g.addPanel({
         title: lbl.title, xLabel: lbl.xLabel, yLabel: lbl.yLabel,
         xMin: 0, xMax: 100, yMin: 0.5, yMax: 1.7, showTicks: true, tickStepX: 20, tickStepY: 0.2,
-        yFormat: (v) => `$${v.toFixed(1)}`
+        yFormat: (v) => `CA$${v.toFixed(1)}`
       });
       const baseD = (q) => 1.6 - 0.01 * q;
       const baseS = (q) => 0.6 + 0.01 * q;
@@ -822,7 +822,7 @@ export const MACRO_SIMS = {
 
       const eq = findIntersection(curD, curS, 0, 100) || { x: 50, y: 1.1 };
       p.drawPoint(eq.x, eq.y, {
-        color: p.c.text, xLabel: 'Q₁', yLabel: `e=$${r2(eq.y)}`,
+        color: p.c.text, xLabel: 'Q₁', yLabel: `e=CA$${r2(eq.y)}`,
         draggable: true, onDrag: (nx, ny) => {
           const newD = Math.max(-28, Math.min(28, Math.round(nx - (1.6 - ny) / 0.01)));
           const newS = Math.max(-28, Math.min(28, Math.round(nx - (ny - 0.6) / 0.01)));
@@ -831,13 +831,13 @@ export const MACRO_SIMS = {
       });
 
       const diff = eq.y - 1.1;
-      const fxStatus = diff > 0.02 ? 'Euro Appreciates (USD Depreciates)' : diff < -0.02 ? 'Euro Depreciates (USD Appreciates)' : 'Baseline Exchange Rate';
-      const nxEffect = diff > 0.02 ? 'EU Exports ↓, US Exports ↑' : diff < -0.02 ? 'EU Exports ↑, US Exports ↓' : 'Neutral Net Exports';
+      const fxStatus = diff > 0.02 ? 'Euro Appreciates (CAD Depreciates)' : diff < -0.02 ? 'Euro Depreciates (CAD Appreciates)' : 'Baseline Exchange Rate';
+      const nxEffect = diff > 0.02 ? 'EU Exports ↓, Canadian Exports ↑' : diff < -0.02 ? 'EU Exports ↑, Canadian Exports ↓' : 'Neutral Net Exports';
 
       container.innerHTML = '';
       container.appendChild(g.svg);
       return [
-        { label: 'Exchange Rate (e)', value: `$${r2(eq.y)} / €` },
+        { label: 'Exchange Rate (e)', value: `CA$${r2(eq.y)} / €` },
         { label: 'Currency Movement', value: fxStatus, tone: diff > 0.02 ? 'pos' : diff < -0.02 ? 'neg' : 'warn' },
         { label: 'Net Exports Effect', value: nxEffect }
       ];
