@@ -1,0 +1,451 @@
+/**
+ * AP Econ Studio — Reusable SVG Graphing Engine
+ * Supports single & side-by-side AP Economics graphs, smooth curves,
+ * shaded regions (CS, PS, DWL, Profit/Loss), dashed axis projections,
+ * shift arrows, and custom label overrides.
+ */
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function svgEl(tag, attrs = {}, text = null) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== undefined && v !== null) el.setAttribute(k, String(v));
+  }
+  if (text !== null) el.textContent = text;
+  return el;
+}
+
+export function getThemeColors() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return {
+    bg: dark ? '#111827' : '#ffffff',
+    grid: dark ? '#1f2937' : '#e2e8f0',
+    axis: dark ? '#e2e8f0' : '#0f172a',
+    text: dark ? '#f8fafc' : '#0f172a',
+    muted: dark ? '#94a3b8' : '#475569',
+    demand: '#2563eb',
+    supply: '#dc2626',
+    sras: '#dc2626',
+    lras: dark ? '#f8fafc' : '#0f172a',
+    mr: '#0891b2',
+    mc: '#dc2626',
+    atc: '#7c3aed',
+    avc: '#d97706',
+    afc: '#64748b',
+    green: '#16a34a',
+    purple: '#9333ea',
+    amber: '#d97706',
+    teal: '#0d9488',
+    ghost: dark ? '#475569' : '#94a3b8',
+    csFill: 'rgba(37, 99, 235, 0.18)',
+    psFill: 'rgba(220, 38, 38, 0.16)',
+    dwlFill: 'rgba(217, 119, 6, 0.28)',
+    profitFill: 'rgba(22, 163, 74, 0.22)',
+    lossFill: 'rgba(220, 38, 38, 0.22)',
+    taxFill: 'rgba(147, 51, 234, 0.22)',
+    gapFill: 'rgba(234, 179, 8, 0.20)'
+  };
+}
+
+/**
+ * Numerical root finder for f1(x) = f2(x) on [xMin, xMax]
+ */
+export function findIntersection(f1, f2, xMin = 0.01, xMax = 100, steps = 200) {
+  const diff = (x) => f1(x) - f2(x);
+  const dx = (xMax - xMin) / steps;
+  let prevX = xMin;
+  let prevY = diff(prevX);
+  for (let i = 1; i <= steps; i++) {
+    const x = xMin + i * dx;
+    const y = diff(x);
+    if (Number.isFinite(prevY) && Number.isFinite(y) && (prevY === 0 || (prevY < 0 && y > 0) || (prevY > 0 && y < 0))) {
+      let lo = prevX;
+      let hi = x;
+      let fLo = prevY;
+      for (let k = 0; k < 28; k++) {
+        const mid = (lo + hi) / 2;
+        const fMid = diff(mid);
+        if (Math.abs(fMid) < 1e-6) return { x: mid, y: f1(mid) };
+        if ((fLo < 0 && fMid < 0) || (fLo > 0 && fMid > 0)) {
+          lo = mid;
+          fLo = fMid;
+        } else {
+          hi = mid;
+        }
+      }
+      const rx = (lo + hi) / 2;
+      return { x: rx, y: f1(rx) };
+    }
+    prevX = x;
+    prevY = y;
+  }
+  return null;
+}
+
+export class EconGraph {
+  constructor(width = 760, height = 490) {
+    this.width = width;
+    this.height = height;
+    this.colors = getThemeColors();
+    this.svg = svgEl('svg', {
+      viewBox: `0 0 ${width} ${height}`,
+      xmlns: SVG_NS,
+      role: 'img'
+    });
+
+    // Defs for arrowheads
+    const defs = svgEl('defs');
+    const addMarker = (id, color) => {
+      const m = svgEl('marker', {
+        id,
+        viewBox: '0 0 10 10',
+        refX: '8',
+        refY: '5',
+        markerWidth: '6',
+        markerHeight: '6',
+        orient: 'auto-start-reverse'
+      });
+      m.appendChild(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: color }));
+      defs.appendChild(m);
+    };
+    addMarker('arrow-axis', this.colors.axis);
+    addMarker('arrow-accent', this.colors.purple);
+    addMarker('arrow-green', this.colors.green);
+    addMarker('arrow-red', this.colors.supply);
+    addMarker('arrow-blue', this.colors.demand);
+    this.svg.appendChild(defs);
+
+    // Background rect for clean PNG exports
+    this.svg.appendChild(svgEl('rect', {
+      x: 0, y: 0, width, height, fill: this.colors.bg
+    }));
+  }
+
+  /**
+   * Create a coordinate panel inside the SVG
+   */
+  addPanel({
+    x = 74,
+    y = 48,
+    w = this.width - 124,
+    h = this.height - 110,
+    xMin = 0,
+    xMax = 100,
+    yMin = 0,
+    yMax = 100,
+    title = '',
+    xLabel = 'Quantity',
+    yLabel = 'Price',
+    showGrid = true,
+    showTicks = false,
+    tickStepX = 20,
+    tickStepY = 20,
+    yFormat = (v) => String(v),
+    xFormat = (v) => String(v)
+  }) {
+    const c = this.colors;
+    const clipId = `clip-${Math.random().toString(36).slice(2, 8)}`;
+    const defs = this.svg.querySelector('defs');
+    const clip = svgEl('clipPath', { id: clipId });
+    clip.appendChild(svgEl('rect', { x, y, width: w, height: h }));
+    defs.appendChild(clip);
+
+    const sx = (vx) => x + ((vx - xMin) / (xMax - xMin)) * w;
+    const sy = (vy) => y + h - ((vy - yMin) / (yMax - yMin)) * h;
+
+    const gRoot = svgEl('g');
+    const gShade = svgEl('g', { 'clip-path': `url(#${clipId})` });
+    const gCurves = svgEl('g', { 'clip-path': `url(#${clipId})` });
+    const gOverlay = svgEl('g');
+
+    // Gridlines
+    if (showGrid) {
+      for (let gx = xMin + tickStepX; gx < xMax; gx += tickStepX) {
+        gRoot.appendChild(svgEl('line', {
+          x1: sx(gx), y1: y, x2: sx(gx), y2: y + h,
+          stroke: c.grid, 'stroke-width': 1
+        }));
+      }
+      for (let gy = yMin + tickStepY; gy < yMax; gy += tickStepY) {
+        gRoot.appendChild(svgEl('line', {
+          x1: x, y1: sy(gy), x2: x + w, y2: sy(gy),
+          stroke: c.grid, 'stroke-width': 1
+        }));
+      }
+    }
+
+    // Ticks
+    if (showTicks) {
+      for (let gx = xMin; gx <= xMax; gx += tickStepX) {
+        gRoot.appendChild(svgEl('text', {
+          x: sx(gx), y: y + h + 16,
+          fill: c.muted, 'font-size': 11, 'text-anchor': 'middle'
+        }, xFormat(gx)));
+      }
+      for (let gy = yMin; gy <= yMax; gy += tickStepY) {
+        gRoot.appendChild(svgEl('text', {
+          x: x - 8, y: sy(gy) + 4,
+          fill: c.muted, 'font-size': 11, 'text-anchor': 'end'
+        }, yFormat(gy)));
+      }
+    }
+
+    // Axes (L-shaped with subtle arrows)
+    const yAxisX = xMin < 0 && xMax > 0 ? sx(0) : x;
+    const xAxisY = yMin < 0 && yMax > 0 ? sy(0) : y + h;
+
+    gRoot.appendChild(svgEl('line', {
+      x1: yAxisX, y1: y + h, x2: yAxisX, y2: y - 8,
+      stroke: c.axis, 'stroke-width': 2.2, 'marker-end': 'url(#arrow-axis)'
+    }));
+    gRoot.appendChild(svgEl('line', {
+      x1: x, y1: xAxisY, x2: x + w + 10, y2: xAxisY,
+      stroke: c.axis, 'stroke-width': 2.2, 'marker-end': 'url(#arrow-axis)'
+    }));
+
+    // Origin label
+    if (xMin === 0 && yMin === 0) {
+      gRoot.appendChild(svgEl('text', {
+        x: x - 12, y: y + h + 15,
+        fill: c.muted, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle'
+      }, '0'));
+    }
+
+    // Title
+    if (title) {
+      gRoot.appendChild(svgEl('text', {
+        x: x + w / 2, y: y - 18,
+        fill: c.text, 'font-size': 16, 'font-weight': 800, 'text-anchor': 'middle'
+      }, title));
+    }
+
+    // X-Axis Label
+    gRoot.appendChild(svgEl('text', {
+      x: x + w / 2, y: y + h + (showTicks ? 38 : 34),
+      fill: c.text, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle'
+    }, xLabel));
+
+    // Y-Axis Label (rotated)
+    const yLabelEl = svgEl('text', {
+      x: x - (showTicks ? 46 : 42),
+      y: y + h / 2,
+      fill: c.text,
+      'font-size': 13.5,
+      'font-weight': 700,
+      'text-anchor': 'middle',
+      transform: `rotate(-90, ${x - (showTicks ? 46 : 42)}, ${y + h / 2})`
+    }, yLabel);
+    gRoot.appendChild(yLabelEl);
+
+    gRoot.appendChild(gShade);
+    gRoot.appendChild(gCurves);
+    gRoot.appendChild(gOverlay);
+    this.svg.appendChild(gRoot);
+
+    const panel = {
+      x, y, w, h, xMin, xMax, yMin, yMax, sx, sy, c,
+
+      shadePolygon(pts, fill, label = '', labelColor = null) {
+        if (!pts || pts.length < 3) return;
+        const pointsStr = pts.map(([px, py]) => `${sx(px).toFixed(1)},${sy(py).toFixed(1)}`).join(' ');
+        gShade.appendChild(svgEl('polygon', { points: pointsStr, fill }));
+        if (label) {
+          const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
+          const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+          gOverlay.appendChild(svgEl('text', {
+            x: sx(cx), y: sy(cy) + 4,
+            fill: labelColor || c.text,
+            'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle'
+          }, label));
+        }
+      },
+
+      drawFunction(fn, {
+        from = xMin,
+        to = xMax,
+        steps = 120,
+        color = c.demand,
+        width = 2.8,
+        dashed = false,
+        label = '',
+        labelPos = 'end', // 'end', 'start', or [lx, ly]
+        labelDx = 8,
+        labelDy = 4
+      } = {}) {
+        const pts = [];
+        let lastVisible = null;
+        let firstVisible = null;
+        for (let i = 0; i <= steps; i++) {
+          const vx = from + (i / steps) * (to - from);
+          const vy = fn(vx);
+          if (!Number.isFinite(vy)) continue;
+          pts.push([vx, vy]);
+          if (vx >= xMin && vx <= xMax && vy >= yMin && vy <= yMax) {
+            if (!firstVisible) firstVisible = [vx, vy];
+            lastVisible = [vx, vy];
+          }
+        }
+        if (pts.length < 2) return;
+        const d = pts.map(([px, py], idx) => `${idx === 0 ? 'M' : 'L'} ${sx(px).toFixed(1)} ${sy(py).toFixed(1)}`).join(' ');
+        gCurves.appendChild(svgEl('path', {
+          d,
+          fill: 'none',
+          stroke: color,
+          'stroke-width': width,
+          'stroke-dasharray': dashed ? '7,5' : null,
+          'stroke-linecap': 'round'
+        }));
+
+        if (label) {
+          let lx, ly;
+          if (Array.isArray(labelPos)) {
+            lx = sx(labelPos[0]);
+            ly = sy(labelPos[1]);
+          } else if (labelPos === 'start' && firstVisible) {
+            lx = sx(firstVisible[0]) + labelDx;
+            ly = sy(firstVisible[1]) + labelDy;
+          } else if (lastVisible) {
+            lx = Math.min(x + w - 4, sx(lastVisible[0]) + labelDx);
+            ly = Math.max(y + 14, Math.min(y + h - 8, sy(lastVisible[1]) + labelDy));
+          }
+          if (lx !== undefined) {
+            gOverlay.appendChild(svgEl('text', {
+              x: lx, y: ly,
+              fill: color, 'font-size': 13.5, 'font-weight': 800
+            }, label));
+          }
+        }
+      },
+
+      drawPolyline(pts, { color = c.demand, width = 2.8, dashed = false, label = '', labelDx = 8, labelDy = 4 } = {}) {
+        if (!pts || pts.length < 2) return;
+        const d = pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'} ${sx(px).toFixed(1)} ${sy(py).toFixed(1)}`).join(' ');
+        gCurves.appendChild(svgEl('path', {
+          d, fill: 'none', stroke: color, 'stroke-width': width,
+          'stroke-dasharray': dashed ? '7,5' : null,
+          'stroke-linejoin': 'round', 'stroke-linecap': 'round'
+        }));
+        if (label) {
+          const last = pts[pts.length - 1];
+          gOverlay.appendChild(svgEl('text', {
+            x: Math.min(x + w + 4, sx(last[0]) + labelDx),
+            y: Math.max(y + 14, Math.min(y + h - 6, sy(last[1]) + labelDy)),
+            fill: color, 'font-size': 13.5, 'font-weight': 800
+          }, label));
+        }
+      },
+
+      drawVertical(vx, { color = c.lras, width = 2.8, dashed = false, label = '', axisLabel = '' } = {}) {
+        const px = sx(vx);
+        gCurves.appendChild(svgEl('line', {
+          x1: px, y1: y + 4, x2: px, y2: y + h,
+          stroke: color, 'stroke-width': width,
+          'stroke-dasharray': dashed ? '6,5' : null
+        }));
+        if (label) {
+          gOverlay.appendChild(svgEl('text', {
+            x: px, y: y - 4,
+            fill: color, 'font-size': 13, 'font-weight': 800, 'text-anchor': 'middle'
+          }, label));
+        }
+        if (axisLabel) {
+          gOverlay.appendChild(svgEl('text', {
+            x: px, y: y + h + 16,
+            fill: color, 'font-size': 12.5, 'font-weight': 700, 'text-anchor': 'middle'
+          }, axisLabel));
+        }
+      },
+
+      drawHorizontal(vy, { color = c.demand, width = 2.6, dashed = false, label = '', axisLabel = '', fromX = xMin, toX = xMax } = {}) {
+        const py = sy(vy);
+        gCurves.appendChild(svgEl('line', {
+          x1: sx(fromX), y1: py, x2: sx(toX), y2: py,
+          stroke: color, 'stroke-width': width,
+          'stroke-dasharray': dashed ? '6,5' : null
+        }));
+        if (label) {
+          gOverlay.appendChild(svgEl('text', {
+            x: sx(toX) + 6, y: py + 4,
+            fill: color, 'font-size': 12.5, 'font-weight': 800
+          }, label));
+        }
+        if (axisLabel) {
+          gOverlay.appendChild(svgEl('text', {
+            x: x - 7, y: py + 4,
+            fill: color, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'end'
+          }, axisLabel));
+        }
+      },
+
+      drawPoint(vx, vy, {
+        color = c.text,
+        r = 5,
+        dropX = true,
+        dropY = true,
+        xLabel = '',
+        yLabel = '',
+        tag = '',
+        tagDx = 8,
+        tagDy = -8
+      } = {}) {
+        if (vx < xMin || vx > xMax || vy < yMin || vy > yMax) return;
+        const px = sx(vx);
+        const py = sy(vy);
+        if (dropX) {
+          gOverlay.appendChild(svgEl('line', {
+            x1: px, y1: py, x2: px, y2: y + h,
+            stroke: c.muted, 'stroke-width': 1.4, 'stroke-dasharray': '5,4'
+          }));
+        }
+        if (dropY) {
+          gOverlay.appendChild(svgEl('line', {
+            x1: x, y1: py, x2: px, y2: py,
+            stroke: c.muted, 'stroke-width': 1.4, 'stroke-dasharray': '5,4'
+          }));
+        }
+        gOverlay.appendChild(svgEl('circle', {
+          cx: px, cy: py, r, fill: color, stroke: c.bg, 'stroke-width': 2
+        }));
+        if (xLabel) {
+          gOverlay.appendChild(svgEl('text', {
+            x: px, y: y + h + 16,
+            fill: color, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'middle'
+          }, xLabel));
+        }
+        if (yLabel) {
+          gOverlay.appendChild(svgEl('text', {
+            x: x - 7, y: py + 4,
+            fill: color, 'font-size': 12.5, 'font-weight': 800, 'text-anchor': 'end'
+          }, yLabel));
+        }
+        if (tag) {
+          gOverlay.appendChild(svgEl('text', {
+            x: px + tagDx, y: py + tagDy,
+            fill: color, 'font-size': 12.5, 'font-weight': 800
+          }, tag));
+        }
+      },
+
+      drawShiftArrow(x1, y1, x2, y2, color = c.purple) {
+        const marker = color === c.green ? 'url(#arrow-green)'
+          : color === c.supply ? 'url(#arrow-red)'
+          : color === c.demand ? 'url(#arrow-blue)'
+          : 'url(#arrow-accent)';
+        gOverlay.appendChild(svgEl('line', {
+          x1: sx(x1), y1: sy(y1), x2: sx(x2), y2: sy(y2),
+          stroke: color, 'stroke-width': 2.2, 'marker-end': marker
+        }));
+      },
+
+      drawLabel(vx, vy, text, { color = c.text, size = 12, weight = 700, anchor = 'middle' } = {}) {
+        gOverlay.appendChild(svgEl('text', {
+          x: sx(vx), y: sy(vy),
+          fill: color, 'font-size': size, 'font-weight': weight, 'text-anchor': anchor
+        }, text));
+      }
+    };
+
+    return panel;
+  }
+}

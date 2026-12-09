@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AP Econ Studio — Interactive AP Micro &amp; Macro Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header / Toolbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-toggle-sidebar" class="icon-btn" title="Toggle Curriculum Sidebar" aria-label="Toggle Curriculum Sidebar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"/>
+              <path d="M6 17 L18 6"/>
+              <path d="M6 7 L18 17"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">AP Econ Studio</div>
+            <div class="brand-sub">Fall 2026 CED · Micro &amp; Macro</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="mode-segmented" role="tablist" aria-label="Workspace Mode">
+          <button id="mode-sim" class="seg-btn active" role="tab" aria-selected="true" title="Interact with sliders &amp; graph controls">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Simulate
+          </button>
+          <button id="mode-annotate" class="seg-btn" role="tab" aria-selected="false" title="Draw freehand directly over the active graph">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+            Annotate Graph
+          </button>
+          <button id="mode-whiteboard" class="seg-btn" role="tab" aria-selected="false" title="Standalone freehand whiteboard canvas">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            Whiteboard
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-edit-labels" class="tool-btn" title="Customize Graph Title, Axes, and Curve Labels">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          <span>Edit Labels</span>
+        </button>
+        <button id="btn-export-png" class="tool-btn" title="Export Graph + Annotations as PNG">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export PNG</span>
+        </button>
+        <button id="btn-present" class="icon-btn" title="Classroom Presentation Mode" aria-label="Presentation Mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button id="btn-theme" class="icon-btn" title="Toggle Dark / Light Mode" aria-label="Toggle Theme">
+          <svg id="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="icon-sun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: Course -> Unit -> Topic Navigation -->
+      <aside id="sidebar" class="sidebar" aria-label="AP Economics Curriculum Navigation">
+        <div class="course-tabs">
+          <button id="tab-micro" class="course-tab active" data-course="micro">AP Micro</button>
+          <button id="tab-macro" class="course-tab" data-course="macro">AP Macro</button>
+        </div>
+        <div class="sidebar-search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="topic-search" type="search" placeholder="Search units, topics, models..." autocomplete="off" />
+        </div>
+        <div id="curriculum-tree" class="curriculum-tree"></div>
+      </aside>
+
+      <!-- Center Stage: Active Simulator + Whiteboard Overlay -->
+      <main class="stage-area">
+        <div class="stage-header">
+          <div class="stage-breadcrumb">
+            <span id="crumb-course" class="badge badge-course">AP Microeconomics</span>
+            <span id="crumb-unit" class="crumb-text">Unit 2</span>
+            <span class="crumb-sep">/</span>
+            <span id="crumb-topic" class="crumb-topic">2.6 Market Equilibrium &amp; Surplus</span>
+          </div>
+          <div class="stage-actions">
+            <button id="btn-reset-sim" class="mini-btn" title="Reset simulator to default state">↺ Reset Model</button>
+            <button id="btn-toggle-controls" class="mini-btn" title="Toggle Controls Panel">⚙ Controls</button>
+          </div>
+        </div>
+
+        <!-- Floating Whiteboard Toolbar (shown in Annotate or Whiteboard mode) -->
+        <div id="wb-toolbar" class="wb-toolbar hidden" role="toolbar" aria-label="Whiteboard Drawing Tools">
+          <div class="wb-group">
+            <button class="wb-tool active" data-tool="pen" title="Freehand Pen (P)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="highlighter" title="Highlighter (H)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="line" title="Straight Line (L)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="arrow" title="Shift Arrow (A)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="11 5 19 5 19 13"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="rect" title="Rectangle (R)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="ellipse" title="Circle / Ellipse (O)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="text" title="Add Text Label (T)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            </button>
+            <button class="wb-tool" data-tool="eraser" title="Eraser (E)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21 6.8c.8.8.8 2 0 2.8L11 19.6"/></svg>
+            </button>
+          </div>
+          <div class="wb-divider"></div>
+          <div class="wb-colors" aria-label="Stroke Color">
+            <button class="wb-swatch active" data-color="#1e293b" style="background:#1e293b" title="Slate"></button>
+            <button class="wb-swatch" data-color="#dc2626" style="background:#dc2626" title="Red"></button>
+            <button class="wb-swatch" data-color="#2563eb" style="background:#2563eb" title="Blue"></button>
+            <button class="wb-swatch" data-color="#16a34a" style="background:#16a34a" title="Green"></button>
+            <button class="wb-swatch" data-color="#d97706" style="background:#d97706" title="Amber"></button>
+            <button class="wb-swatch" data-color="#9333ea" style="background:#9333ea" title="Purple"></button>
+          </div>
+          <div class="wb-divider"></div>
+          <div class="wb-group">
+            <label class="wb-size-label" title="Stroke Width">
+              <span>Size</span>
+              <input id="wb-size" type="range" min="2" max="16" value="3" />
+            </label>
+          </div>
+          <div id="wb-bg-group" class="wb-group hidden">
+            <div class="wb-divider"></div>
+            <select id="wb-bg-select" class="wb-select" title="Whiteboard Background">
+              <option value="blank">Blank</option>
+              <option value="grid" selected>Grid</option>
+              <option value="dots">Dot Grid</option>
+              <option value="axes">Econ Axes (1st Quad)</option>
+              <option value="sidebyside">Side-by-Side Axes</option>
+            </select>
+          </div>
+          <div class="wb-divider"></div>
+          <div class="wb-group">
+            <button id="wb-undo" class="wb-action" title="Undo (Ctrl+Z)">↶</button>
+            <button id="wb-redo" class="wb-action" title="Redo (Ctrl+Y)">↷</button>
+            <button id="wb-clear" class="wb-action wb-danger" title="Clear Drawings">Clear</button>
+          </div>
+        </div>
+
+        <!-- Stage Container: Holds Simulator SVG/HTML + Whiteboard Canvas -->
+        <div id="stage-canvas-wrap" class="stage-canvas-wrap">
+          <div id="sim-container" class="sim-container"></div>
+          <canvas id="whiteboard-canvas" class="whiteboard-canvas"></canvas>
+          <input id="wb-text-input" class="wb-text-input hidden" type="text" placeholder="Type label &amp; press Enter..." />
+        </div>
+
+        <!-- Bottom Info Strip: Live Readouts & Key AP Formulas -->
+        <div id="metrics-bar" class="metrics-bar"></div>
+      </main>
+
+      <!-- Right Panel: Intuitive Controls, Presets, and AP Topic Notes -->
+      <aside id="controls-panel" class="controls-panel" aria-label="Simulator Controls">
+        <div class="panel-section">
+          <div class="panel-heading">AP Exam Scenarios</div>
+          <div id="preset-buttons" class="preset-grid"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-heading">Interactive Controls</div>
+          <div id="sim-controls" class="sim-controls"></div>
+        </div>
+
+        <div class="panel-section">
+          <div class="panel-heading">Topic Notes &amp; Key Formulas</div>
+          <div id="topic-notes" class="topic-notes"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Modal: Custom Label Editor -->
+    <div id="label-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="label-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="label-modal-title">Edit Graph Labels</h3>
+          <button id="btn-close-label-modal" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <p class="modal-desc">Customize the graph title, axis labels, and curve names for custom classroom problems or FRQ walkthroughs.</p>
+        <div id="label-editor-fields" class="label-editor-fields"></div>
+        <div class="modal-footer">
+          <button id="btn-reset-labels" class="mini-btn">Reset Defaults</button>
+          <button id="btn-apply-labels" class="primary-btn">Apply Labels</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Exit Presentation Floating Button -->
+    <button id="btn-exit-present" class="exit-present-btn hidden">✕ Exit Presentation</button>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
