@@ -10,6 +10,15 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 let axisScaleOverrides = {};
 let lastPanelsMeta = [];
 
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function setAxisScaleOverrides(overrides) {
   axisScaleOverrides = overrides || {};
 }

@@ -1,4 +1,4 @@
-import { EconGraph, findIntersection } from '../graphEngine.js';
+import { EconGraph, findIntersection, escapeHtml } from '../graphEngine.js';
 
 const r1 = (n) => (Number.isFinite(n) ? Number(n).toFixed(1) : '—');
 const r2 = (n) => (Number.isFinite(n) ? Number(n).toFixed(2) : '—');
@@ -1114,28 +1114,28 @@ export const MICRO_SIMS = {
       container.innerHTML = `
         <div class="interactive-card-grid">
           <div style="text-align:center">
-            <h2 style="font-size:18px;margin-bottom:4px">${lbl.title}</h2>
-            <p style="font-size:12.5px;color:var(--text-muted)">Edit any payoff directly — <strong style="color:#2563eb">${lbl.p1}</strong> (left, blue) vs. <strong style="color:#dc2626">${lbl.p2}</strong> (right, red)</p>
+            <h2 style="font-size:18px;margin-bottom:4px">${escapeHtml(lbl.title)}</h2>
+            <p style="font-size:12.5px;color:var(--text-muted)">Edit any payoff directly — <strong style="color:#2563eb">${escapeHtml(lbl.p1)}</strong> (left, blue) vs. <strong style="color:#dc2626">${escapeHtml(lbl.p2)}</strong> (right, red)</p>
           </div>
           <table class="econ-table">
             <thead>
               <tr>
-                <th rowspan="2" style="width:140px">${lbl.p1} \\ ${lbl.p2}</th>
-                <th colspan="2" style="color:#dc2626">${lbl.p2}</th>
+                <th rowspan="2" style="width:140px">${escapeHtml(lbl.p1)} \\ ${escapeHtml(lbl.p2)}</th>
+                <th colspan="2" style="color:#dc2626">${escapeHtml(lbl.p2)}</th>
               </tr>
               <tr>
-                <th>${st.c1}</th>
-                <th>${st.c2}</th>
+                <th>${escapeHtml(st.c1)}</th>
+                <th>${escapeHtml(st.c2)}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th style="color:#2563eb">${st.r1}</th>
+                <th style="color:#2563eb">${escapeHtml(st.r1)}</th>
                 ${cellHtml('m00', 0, 0)}
                 ${cellHtml('m01', 0, 1)}
               </tr>
               <tr>
-                <th style="color:#2563eb">${st.r2}</th>
+                <th style="color:#2563eb">${escapeHtml(st.r2)}</th>
                 ${cellHtml('m10', 1, 0)}
                 ${cellHtml('m11', 1, 1)}
               </tr>

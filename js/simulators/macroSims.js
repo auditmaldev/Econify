@@ -1,4 +1,4 @@
-import { EconGraph, findIntersection, svgEl, getThemeColors } from '../graphEngine.js';
+import { EconGraph, findIntersection, svgEl, getThemeColors, escapeHtml } from '../graphEngine.js';
 
 const r1 = (n) => (Number.isFinite(n) ? Number(n).toFixed(1) : '—');
 const r2 = (n) => (Number.isFinite(n) ? Number(n).toFixed(2) : '—');
@@ -403,7 +403,7 @@ export const MACRO_SIMS = {
       container.innerHTML = `
         <div class="interactive-card-grid">
           <div class="t-account-box">
-            <div class="t-account-title">${lbl.title}</div>
+            <div class="t-account-title">${escapeHtml(lbl.title)}</div>
             <div class="t-account-cols">
               <div class="t-account-col">
                 <h4>Assets</h4>

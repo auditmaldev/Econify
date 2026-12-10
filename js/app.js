@@ -2,7 +2,7 @@ import { CURRICULUM } from './curriculum.js';
 import { MICRO_SIMS } from './simulators/microSims.js';
 import { MACRO_SIMS } from './simulators/macroSims.js';
 import { WhiteboardEngine } from './whiteboard.js';
-import { setAxisScaleOverrides, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
+import { escapeHtml, setAxisScaleOverrides, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
 
@@ -290,12 +290,15 @@ function renderActiveSim(skipScalePanelRebuild = false) {
   setAxisScaleOverrides(state.axisScale);
   const metrics = sim.render(elSimContainer, state.simState, state.customLabels, setSimState) || [];
 
-  elMetricsBar.innerHTML = metrics.map((m) => `
+  elMetricsBar.innerHTML = metrics.map((m) => {
+    const tone = ['pos', 'neg', 'warn'].includes(m.tone) ? m.tone : '';
+    return `
     <div class="metric-chip">
-      <span class="metric-label">${m.label}</span>
-      <span class="metric-value ${m.tone || ''}">${m.value}</span>
+      <span class="metric-label">${escapeHtml(m.label)}</span>
+      <span class="metric-value ${tone}">${escapeHtml(m.value)}</span>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
   if (!skipScalePanelRebuild) {
     renderAxisScalePanel();
@@ -316,7 +319,7 @@ function renderAxisScalePanel() {
   const round2 = (v) => Math.round(v * 100) / 100;
 
   const panelTabsHtml = panels.length > 1
-    ? `<div class="scale-panel-tabs">${panels.map((pm, idx) => `<button type="button" class="scale-panel-btn ${idx === state.activeScalePanel ? 'active' : ''}" data-panel-idx="${idx}">${pm.title || `Panel ${idx + 1}`}</button>`).join('')}</div>`
+    ? `<div class="scale-panel-tabs">${panels.map((pm, idx) => `<button type="button" class="scale-panel-btn ${idx === state.activeScalePanel ? 'active' : ''}" data-panel-idx="${idx}">${escapeHtml(pm.title || `Panel ${idx + 1}`)}</button>`).join('')}</div>`
     : '';
 
   elAxisScaleControls.innerHTML = `
@@ -327,7 +330,7 @@ function renderAxisScalePanel() {
       <button type="button" class="scale-zoom-btn" data-zoom="in" title="Narrow axis range (zoom in)">+ Zoom In</button>
     </div>
     <div class="scale-axis-group">
-      <div class="scale-axis-title is-x">X-Axis · ${p.xLabel}</div>
+      <div class="scale-axis-title is-x">X-Axis · ${escapeHtml(p.xLabel)}</div>
       <div class="scale-grid">
         <label class="scale-field">Min<input type="number" step="any" data-scale-key="xMin" value="${round2(p.xMin)}" /></label>
         <label class="scale-field">Max<input type="number" step="any" data-scale-key="xMax" value="${round2(p.xMax)}" /></label>
@@ -335,7 +338,7 @@ function renderAxisScalePanel() {
       </div>
     </div>
     <div class="scale-axis-group">
-      <div class="scale-axis-title is-y">Y-Axis · ${p.yLabel}</div>
+      <div class="scale-axis-title is-y">Y-Axis · ${escapeHtml(p.yLabel)}</div>
       <div class="scale-grid">
         <label class="scale-field">Min<input type="number" step="any" data-scale-key="yMin" value="${round2(p.yMin)}" /></label>
         <label class="scale-field">Max<input type="number" step="any" data-scale-key="yMax" value="${round2(p.yMax)}" /></label>
@@ -591,10 +594,14 @@ function openLabelModal() {
   for (const [key, val] of Object.entries(state.customLabels)) {
     const wrap = document.createElement('label');
     wrap.className = 'label-field';
-    wrap.innerHTML = `
-      <span>${key.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase())}</span>
-      <input type="text" data-lbl-key="${key}" value="${val}" />
-    `;
+    const span = document.createElement('span');
+    span.textContent = key.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.dataset.lblKey = key;
+    input.value = String(val ?? '');
+    wrap.appendChild(span);
+    wrap.appendChild(input);
     elLabelFields.appendChild(wrap);
   }
   elLabelModal.classList.remove('hidden');
