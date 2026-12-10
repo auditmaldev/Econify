@@ -125,32 +125,36 @@ export function findIntersection(f1, f2, xMin = 0.01, xMax = 100, steps = 200) {
   return null;
 }
 
+let graphInstanceSeq = 0;
+
 export class EconGraph {
   constructor(width = 760, height = 490) {
     this.width = width;
     this.height = height;
     this.colors = getThemeColors();
     this._panelIndex = 0;
+    this._uid = `eg${++graphInstanceSeq}`;
     this.svg = svgEl('svg', {
       viewBox: `0 0 ${width} ${height}`,
       xmlns: SVG_NS,
       role: 'img'
     });
 
-    // Defs for graph paper pattern & color-coded arrowheads
+    // Defs for graph paper pattern & color-coded arrowheads (scoped per SVG instance)
+    const uid = this._uid;
     const defs = svgEl('defs');
-    const patMinor = svgEl('pattern', { id: 'gp-minor', width: 16, height: 16, patternUnits: 'userSpaceOnUse' });
+    const patMinor = svgEl('pattern', { id: `${uid}-gp-minor`, width: 16, height: 16, patternUnits: 'userSpaceOnUse' });
     patMinor.appendChild(svgEl('path', { d: 'M 16 0 L 0 0 0 16', fill: 'none', stroke: this.colors.paperMinor, 'stroke-width': 1 }));
     defs.appendChild(patMinor);
 
-    const patMajor = svgEl('pattern', { id: 'gp-major', width: 80, height: 80, patternUnits: 'userSpaceOnUse' });
-    patMajor.appendChild(svgEl('rect', { width: 80, height: 80, fill: 'url(#gp-minor)' }));
+    const patMajor = svgEl('pattern', { id: `${uid}-gp-major`, width: 80, height: 80, patternUnits: 'userSpaceOnUse' });
+    patMajor.appendChild(svgEl('rect', { width: 80, height: 80, fill: `url(#${uid}-gp-minor)` }));
     patMajor.appendChild(svgEl('path', { d: 'M 80 0 L 0 0 0 80', fill: 'none', stroke: this.colors.paperMajor, 'stroke-width': 1.25 }));
     defs.appendChild(patMajor);
 
     const addMarker = (id, color) => {
       const m = svgEl('marker', {
-        id,
+        id: `${uid}-${id}`,
         viewBox: '0 0 10 10',
         refX: '8',
         refY: '5',
@@ -175,7 +179,7 @@ export class EconGraph {
       x: 0, y: 0, width, height, fill: this.colors.bg
     }));
     this.svg.appendChild(svgEl('rect', {
-      x: 0, y: 0, width, height, fill: 'url(#gp-major)'
+      x: 0, y: 0, width, height, fill: `url(#${uid}-gp-major)`
     }));
   }
 
@@ -323,13 +327,14 @@ export class EconGraph {
     const yAxisX = xMin < 0 && xMax > 0 ? sx(0) : x;
     const xAxisY = yMin < 0 && yMax > 0 ? sy(0) : y + h;
 
+    const uid = this._uid;
     gRoot.appendChild(svgEl('line', {
       x1: yAxisX, y1: y + h, x2: yAxisX, y2: y - 10,
-      stroke: c.axisY, 'stroke-width': 2.6, 'marker-end': 'url(#arrow-y)'
+      stroke: c.axisY, 'stroke-width': 2.6, 'marker-end': `url(#${uid}-arrow-y)`
     }));
     gRoot.appendChild(svgEl('line', {
       x1: x, y1: xAxisY, x2: x + w + 12, y2: xAxisY,
-      stroke: c.axisX, 'stroke-width': 2.6, 'marker-end': 'url(#arrow-x)'
+      stroke: c.axisX, 'stroke-width': 2.6, 'marker-end': `url(#${uid}-arrow-x)`
     }));
 
     // Origin label
@@ -715,10 +720,10 @@ export class EconGraph {
       },
 
       drawShiftArrow(x1, y1, x2, y2, color = c.purple) {
-        const marker = color === c.green ? 'url(#arrow-green)'
-          : color === c.supply ? 'url(#arrow-red)'
-          : color === c.demand ? 'url(#arrow-blue)'
-          : 'url(#arrow-accent)';
+        const marker = color === c.green ? `url(#${uid}-arrow-green)`
+          : color === c.supply ? `url(#${uid}-arrow-red)`
+          : color === c.demand ? `url(#${uid}-arrow-blue)`
+          : `url(#${uid}-arrow-accent)`;
         gOverlay.appendChild(svgEl('line', {
           x1: sx(x1), y1: sy(y1), x2: sx(x2), y2: sy(y2),
           stroke: color, 'stroke-width': 2.2, 'marker-end': marker

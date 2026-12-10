@@ -353,10 +353,194 @@ export class WhiteboardEngine {
     }
   }
 
+  async _drawSvgToCtx(octx, svg, offsetX, offsetY, drawW, drawH) {
+    const clone = svg.cloneNode(true);
+    if (!clone.getAttribute('xmlns')) {
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    }
+    const xml = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        octx.drawImage(img, offsetX, offsetY, drawW, drawH);
+        URL.revokeObjectURL(url);
+        resolve();
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+      img.src = url;
+    });
+  }
+
+  _drawHtmlCardToCtx(octx, cardEl, originRect, dark) {
+    const r = cardEl.getBoundingClientRect();
+    const x = r.left - originRect.left;
+    const y = r.top - originRect.top;
+    const w = r.width;
+    const h = r.height;
+    if (w <= 0 || h <= 0) return;
+
+    const bg = dark ? '#0f172a' : '#ffffff';
+    const border = dark ? '#334155' : '#cbd5e1';
+    const text = dark ? '#f8fafc' : '#0f172a';
+    const muted = dark ? '#94a3b8' : '#475569';
+    const surface = dark ? '#1e293b' : '#f1f5f9';
+    const nashBg = dark ? 'rgba(22, 163, 74, 0.22)' : 'rgba(22, 163, 74, 0.14)';
+
+    octx.save();
+    octx.fillStyle = bg;
+    octx.strokeStyle = border;
+    octx.lineWidth = 1.25;
+    octx.beginPath();
+    if (typeof octx.roundRect === 'function') {
+      octx.roundRect(x, y, w, h, 12);
+    } else {
+      octx.rect(x, y, w, h);
+    }
+    octx.fill();
+    octx.stroke();
+
+    const titleEl = cardEl.querySelector('h2, h4, .t-account-title');
+    if (titleEl && !titleEl.closest('.t-account-box')) {
+      const tr = titleEl.getBoundingClientRect();
+      octx.fillStyle = text;
+      octx.font = '800 16px -apple-system, BlinkMacSystemFont, sans-serif';
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      octx.fillText(titleEl.textContent.trim(), tr.left - originRect.left + tr.width / 2, tr.top - originRect.top + tr.height / 2);
+    }
+
+    // Payoff Matrix (.econ-table)
+    const table = cardEl.querySelector('table.econ-table');
+    if (table) {
+      table.querySelectorAll('tr').forEach((tr) => {
+        tr.querySelectorAll('th, td').forEach((cell) => {
+          const cr = cell.getBoundingClientRect();
+          const cx = cr.left - originRect.left;
+          const cy = cr.top - originRect.top;
+          const cw = cr.width;
+          const ch = cr.height;
+
+          const isNash = cell.classList.contains('nash');
+          octx.fillStyle = isNash
+            ? nashBg
+            : (cell.tagName === 'TH' ? surface : bg);
+          octx.strokeStyle = isNash ? '#16a34a' : border;
+          octx.lineWidth = isNash ? 1.8 : 1;
+          octx.fillRect(cx, cy, cw, ch);
+          octx.strokeRect(cx, cy, cw, ch);
+
+          const inputs = cell.querySelectorAll('input');
+          octx.textAlign = 'center';
+          octx.textBaseline = 'middle';
+          if (inputs.length === 2) {
+            octx.fillStyle = text;
+            octx.font = '800 13px -apple-system, BlinkMacSystemFont, sans-serif';
+            octx.fillText(`(${inputs[0].value}, ${inputs[1].value})`, cx + cw / 2, cy + ch / 2 - (isNash ? 8 : 0));
+            if (isNash) {
+              octx.fillStyle = '#16a34a';
+              octx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+              octx.fillText('★ NASH', cx + cw / 2, cy + ch / 2 + 12);
+            }
+          } else if (inputs.length === 1) {
+            octx.fillStyle = text;
+            octx.font = '700 12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+            octx.fillText(inputs[0].value, cx + cw / 2, cy + ch / 2);
+          } else {
+            octx.fillStyle = text;
+            octx.font = `${cell.tagName === 'TH' ? '700' : '600'} 12.5px -apple-system, BlinkMacSystemFont, sans-serif`;
+            octx.fillText(cell.textContent.trim(), cx + cw / 2, cy + ch / 2);
+          }
+        });
+      });
+    }
+
+    // Bank T-Account (.t-account-box)
+    const tBox = cardEl.querySelector('.t-account-box');
+    if (tBox) {
+      const tbRect = tBox.getBoundingClientRect();
+      octx.strokeStyle = text;
+      octx.lineWidth = 1.6;
+      octx.strokeRect(tbRect.left - originRect.left, tbRect.top - originRect.top, tbRect.width, tbRect.height);
+
+      const tTitle = tBox.querySelector('.t-account-title');
+      if (tTitle) {
+        const ttr = tTitle.getBoundingClientRect();
+        octx.fillStyle = surface;
+        octx.fillRect(ttr.left - originRect.left, ttr.top - originRect.top, ttr.width, ttr.height);
+        octx.fillStyle = text;
+        octx.font = '800 14.5px -apple-system, BlinkMacSystemFont, sans-serif';
+        octx.textAlign = 'center';
+        octx.textBaseline = 'middle';
+        octx.fillText(tTitle.textContent.trim(), ttr.left - originRect.left + ttr.width / 2, ttr.top - originRect.top + ttr.height / 2);
+      }
+
+      tBox.querySelectorAll('.t-account-col').forEach((col) => {
+        const cr = col.getBoundingClientRect();
+        const cx = cr.left - originRect.left;
+        const cy = cr.top - originRect.top;
+        octx.strokeStyle = border;
+        octx.lineWidth = 1;
+        octx.strokeRect(cx, cy, cr.width, cr.height);
+
+        const colTitle = col.querySelector('h4');
+        if (colTitle) {
+          const ctr = colTitle.getBoundingClientRect();
+          octx.fillStyle = muted;
+          octx.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
+          octx.textAlign = 'left';
+          octx.textBaseline = 'middle';
+          octx.fillText(colTitle.textContent.trim().toUpperCase(), cx + 14, ctr.top - originRect.top + ctr.height / 2);
+        }
+
+        col.querySelectorAll('.t-row').forEach((row) => {
+          if (getComputedStyle(row).opacity === '0') return;
+          const rr = row.getBoundingClientRect();
+          const ry = rr.top - originRect.top + rr.height / 2;
+          const leftEl = row.firstElementChild;
+          const rightEl = row.lastElementChild;
+          let leftLabel = leftEl ? leftEl.textContent.trim() : '';
+          const leftInp = leftEl ? leftEl.querySelector('input') : null;
+          if (leftInp) leftLabel = `Required Reserves (${leftInp.value}%)`;
+
+          let rightVal = '';
+          if (rightEl && rightEl !== leftEl) {
+            const inp = rightEl.querySelector('input');
+            rightVal = inp ? `CA$${Number(inp.value || 0).toLocaleString()}` : rightEl.textContent.trim();
+          }
+          const isTotal = row.classList.contains('total');
+          octx.fillStyle = isTotal ? text : muted;
+          octx.font = `${isTotal ? '800' : '600'} 12.5px -apple-system, BlinkMacSystemFont, sans-serif`;
+          octx.textAlign = 'left';
+          octx.textBaseline = 'middle';
+          octx.fillText(leftLabel, cx + 14, ry);
+          octx.fillStyle = text;
+          octx.font = `${isTotal ? '800' : '700'} 12.5px -apple-system, BlinkMacSystemFont, sans-serif`;
+          octx.textAlign = 'right';
+          octx.fillText(rightVal, cx + cr.width - 14, ry);
+        });
+      });
+    }
+
+    // Bottom hint/note paragraph
+    const noteEl = cardEl.querySelector('p');
+    if (noteEl) {
+      const nr = noteEl.getBoundingClientRect();
+      octx.fillStyle = muted;
+      octx.font = '500 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+      octx.textAlign = 'left';
+      octx.textBaseline = 'top';
+      octx.fillText(noteEl.textContent.trim().slice(0, 120), nr.left - originRect.left, nr.top - originRect.top);
+    }
+
+    octx.restore();
+  }
+
   /**
-   * Export composite PNG (SVG graph + annotations, or standalone whiteboard)
+   * Export composite PNG (single or side-by-side SVGs, HTML sims + annotations, or standalone whiteboard)
    */
-  async exportPNG(simContainer, filename = 'ap-econ-graph.png') {
+  async exportPNG(simContainer, filename = 'econify-graph.png') {
     const rect = this.canvas.parentElement.getBoundingClientRect();
     const out = document.createElement('canvas');
     const scale = 2;
@@ -366,35 +550,97 @@ export class WhiteboardEngine {
     octx.scale(scale, scale);
 
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    octx.fillStyle = dark ? '#111827' : '#ffffff';
+    octx.fillStyle = dark ? '#0f172a' : '#ffffff';
     octx.fillRect(0, 0, rect.width, rect.height);
 
     if (this.mode !== 'whiteboard') {
-      const svg = simContainer.querySelector('svg');
-      if (!svg) {
-        window.alert('PNG export is available for SVG graph simulators and Whiteboard mode. Use your browser Print / Screenshot for interactive tables.');
-        return;
+      const svgs = Array.from(simContainer.querySelectorAll('svg')).filter(
+        (el) => !el.closest('.compare-pane-bar')
+      );
+      for (const svg of svgs) {
+        const svgRect = svg.getBoundingClientRect();
+        if (svgRect.width > 0 && svgRect.height > 0) {
+          await this._drawSvgToCtx(
+            octx,
+            svg,
+            svgRect.left - rect.left,
+            svgRect.top - rect.top,
+            svgRect.width,
+            svgRect.height
+          );
+        }
       }
-      const xml = new XMLSerializer().serializeToString(svg);
-      const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      await new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const svgRect = svg.getBoundingClientRect();
-          const offsetX = svgRect.left - rect.left;
-          const offsetY = svgRect.top - rect.top;
-          octx.drawImage(img, offsetX, offsetY, svgRect.width, svgRect.height);
-          URL.revokeObjectURL(url);
-          resolve();
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); resolve(); };
-        img.src = url;
-      });
+
+      // Also render any HTML-based simulator cards (Game Theory / Bank T-Account)
+      const htmlCards = Array.from(simContainer.querySelectorAll('.interactive-card-grid'));
+      for (const card of htmlCards) {
+        this._drawHtmlCardToCtx(octx, card, rect, dark);
+      }
+
+      // Draw subtle divider between side-by-side panes if compare mode is active
+      if (simContainer.classList.contains('compare-active')) {
+        const panes = simContainer.querySelectorAll('.compare-pane');
+        if (panes.length === 2) {
+          const r1 = panes[0].getBoundingClientRect();
+          const r2 = panes[1].getBoundingClientRect();
+          const midX = ((r1.right + r2.left) / 2) - rect.left;
+          octx.save();
+          octx.strokeStyle = dark ? '#334155' : '#cbd5e1';
+          octx.lineWidth = 1.5;
+          octx.beginPath();
+          octx.moveTo(midX, 8);
+          octx.lineTo(midX, rect.height - 8);
+          octx.stroke();
+          octx.restore();
+        }
+      }
     }
 
-    // Composite whiteboard canvas on top
+    // Composite whiteboard / annotations canvas on top
     octx.drawImage(this.canvas, 0, 0, rect.width, rect.height);
+
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = out.toDataURL('image/png');
+    link.click();
+  }
+
+  /**
+   * Export a single side-by-side pane cleanly as a PNG
+   */
+  async exportSinglePanePNG(paneBodyEl, filename = 'econify-graph.png') {
+    if (!paneBodyEl) return;
+    const rect = paneBodyEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const out = document.createElement('canvas');
+    const scale = 2;
+    out.width = Math.round(rect.width * scale);
+    out.height = Math.round(rect.height * scale);
+    const octx = out.getContext('2d');
+    octx.scale(scale, scale);
+
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    octx.fillStyle = dark ? '#0f172a' : '#ffffff';
+    octx.fillRect(0, 0, rect.width, rect.height);
+
+    const svg = paneBodyEl.querySelector('svg');
+    if (svg) {
+      const svgRect = svg.getBoundingClientRect();
+      await this._drawSvgToCtx(
+        octx,
+        svg,
+        svgRect.left - rect.left,
+        svgRect.top - rect.top,
+        svgRect.width,
+        svgRect.height
+      );
+    } else {
+      const htmlCard = paneBodyEl.querySelector('.interactive-card-grid');
+      if (htmlCard) {
+        this._drawHtmlCardToCtx(octx, htmlCard, rect, dark);
+      }
+    }
 
     const link = document.createElement('a');
     link.download = filename;

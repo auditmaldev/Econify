@@ -225,6 +225,7 @@ html, body {
 .workspace.whiteboard-mode .controls-panel,
 .workspace.whiteboard-mode .metrics-bar,
 .workspace.whiteboard-mode .drag-hint,
+.workspace.whiteboard-mode #btn-compare-mode,
 .workspace.whiteboard-mode #btn-toggle-controls {
   display: none;
 }
@@ -1416,6 +1417,222 @@ html, body {
   outline: none;
   border-color: var(--accent);
   background: var(--bg-surface);
+}
+
+.scale-field input.is-invalid {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+}
+
+/* Direct-Edit Slider Value Boxes */
+.ctrl-val-input {
+  width: 78px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+
+.ctrl-val-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* Direct-Edit Strategy Names in Game Theory Matrix */
+.matrix-label-input {
+  width: 100%;
+  max-width: 150px;
+  text-align: center;
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.matrix-label-input.is-p1 { color: #2563eb; }
+.matrix-label-input.is-p2 { color: #dc2626; }
+
+.matrix-label-input:hover,
+.matrix-label-input:focus {
+  outline: none;
+  border-color: var(--border);
+  background: var(--bg-surface);
+}
+
+/* Direct-Edit Inline Inputs in Bank T-Account */
+.t-inline-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+}
+
+.t-inline-input {
+  width: 84px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.t-inline-input.is-pct {
+  width: 44px;
+  height: 22px;
+  text-align: center;
+  font-size: 12px;
+  margin: 0 2px;
+}
+
+.t-inline-input.is-pos {
+  color: #16a34a;
+}
+
+.t-inline-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+/* Side-by-Side Compare Mode */
+.mini-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sim-container.compare-active {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px;
+  align-items: stretch;
+  justify-items: stretch;
+}
+
+.compare-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.compare-pane.focused {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.compare-pane-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+.compare-pane-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.compare-pane.focused .compare-pane-tag {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.compare-model-select {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.compare-pane-btn {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.compare-pane-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+  border-color: var(--accent);
+}
+
+.compare-pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  overflow: auto;
+}
+
+.compare-pane-body svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+
+@media (max-width: 900px) {
+  .sim-container.compare-active {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
 }
 
 .home-view {

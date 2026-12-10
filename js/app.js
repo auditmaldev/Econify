@@ -15,9 +15,14 @@ const state = {
   customLabels: {},
   axisScale: {},
   activeScalePanel: 0,
+  compareMode: false,
+  activePane: 'A', // 'A' | 'B'
+  paneB: null,
   mode: 'sim', // 'sim' | 'annotate' | 'whiteboard'
   searchQuery: ''
 };
+
+let focusedPanelsMeta = [];
 
 // DOM References
 const elTree = document.getElementById('curriculum-tree');
@@ -39,21 +44,137 @@ const elWbBgGroup = document.getElementById('wb-bg-group');
 const elModeAnnotate = document.getElementById('mode-annotate');
 const elLabelModal = document.getElementById('label-modal');
 const elLabelFields = document.getElementById('label-editor-fields');
+const btnCompareMode = document.getElementById('btn-compare-mode');
+const btnMenuCompare = document.getElementById('btn-menu-compare');
+const btnStageDownloadPng = document.getElementById('btn-stage-download-png');
 
 const whiteboard = new WhiteboardEngine(
   document.getElementById('whiteboard-canvas'),
   document.getElementById('wb-text-input')
 );
 
-function getActiveTopic() {
-  const course = CURRICULUM[state.courseId];
+function getPane(paneKey) {
+  return paneKey === 'B' ? state.paneB : state;
+}
+
+function getFocusedPane() {
+  return (state.compareMode && state.activePane === 'B' && state.paneB) ? state.paneB : state;
+}
+
+function getTopicForPane(pane) {
+  const course = CURRICULUM[pane.courseId] || CURRICULUM.micro;
   for (const u of course.units) {
     for (const t of u.topics) {
-      if (t.code === state.topicCode) return { course, unit: u, topic: t };
+      if (t.code === pane.topicCode) return { course, unit: u, topic: t };
     }
   }
   const u0 = course.units[0];
   return { course, unit: u0, topic: u0.topics[0] };
+}
+
+function getActiveTopic() {
+  return getTopicForPane(getFocusedPane());
+}
+
+const COMPARE_PAIRINGS = {
+  adas: 'phillips_curve',
+  phillips_curve: 'adas',
+  supply_demand: 'perfect_comp',
+  perfect_comp: 'monopoly',
+  monopoly: 'perfect_comp',
+  natural_monopoly: 'monopoly',
+  monop_comp: 'perfect_comp',
+  money_market: 'loanable_funds',
+  loanable_funds: 'money_market',
+  reserve_market: 'adas',
+  forex: 'loanable_funds',
+  externalities: 'supply_demand',
+  factor_market: 'monopsony',
+  monopsony: 'factor_market',
+  sr_costs: 'lr_costs',
+  lr_costs: 'sr_costs',
+  t_account: 'money_market'
+};
+
+function createPaneStateForSim(simId) {
+  const entry = MODEL_DIRECTORY.find((m) => m.simId === simId) || MODEL_DIRECTORY[0];
+  const sim = ALL_SIMS[entry.simId];
+  const pane = {
+    courseId: entry.courseId,
+    unitId: entry.unitId,
+    topicCode: entry.topicCode,
+    simId: sim.id,
+    simState: {},
+    customLabels: { ...sim.defaultLabels },
+    axisScale: {},
+    activeScalePanel: 0
+  };
+  const { topic } = getTopicForPane(pane);
+  pane.simState = { ...sim.defaultState, ...(topic.preset || {}) };
+  return pane;
+}
+
+function syncCompareButtons() {
+  if (btnCompareMode) {
+    btnCompareMode.classList.toggle('active', state.compareMode);
+    btnCompareMode.setAttribute('aria-pressed', String(state.compareMode));
+  }
+  if (btnMenuCompare) {
+    const span = btnMenuCompare.querySelector('span');
+    if (span) span.textContent = state.compareMode ? 'Exit Side-by-Side' : 'Side-by-Side Compare';
+  }
+}
+
+function loadModelIntoPane(paneKey, simId) {
+  const next = createPaneStateForSim(simId);
+  if (paneKey === 'B') {
+    state.paneB = next;
+  } else {
+    Object.assign(state, next);
+    history.replaceState(null, '', `#model/${state.simId}`);
+  }
+  const activeKey = state.compareMode ? state.activePane : 'A';
+  if (paneKey === activeKey) {
+    updateSimBreadcrumb();
+    renderSidebar();
+    renderControlsPanel();
+  }
+  renderActiveSim();
+}
+
+function setActivePane(paneKey) {
+  if (!state.compareMode || (paneKey !== 'A' && paneKey !== 'B')) return;
+  if (state.activePane === paneKey) return;
+  state.activePane = paneKey;
+  updateSimBreadcrumb();
+  renderSidebar();
+  renderControlsPanel();
+  renderActiveSim();
+}
+
+function toggleCompareMode(forceState) {
+  ensureSimInitialized();
+  if (!elHomeView.classList.contains('hidden')) {
+    showWorkspace();
+  }
+  if (state.mode === 'whiteboard') {
+    setWorkspaceMode('sim');
+  }
+  const next = typeof forceState === 'boolean' ? forceState : !state.compareMode;
+  state.compareMode = next;
+  if (next) {
+    if (!state.paneB) {
+      const pairedSimId = COMPARE_PAIRINGS[state.simId] || (MACRO_SIMS[state.simId] ? 'supply_demand' : 'adas');
+      state.paneB = createPaneStateForSim(pairedSimId);
+    }
+  } else {
+    state.activePane = 'A';
+  }
+  syncCompareButtons();
+  updateSimBreadcrumb();
+  renderSidebar();
+  renderControlsPanel();
+  renderActiveSim();
 }
 
 const SIM_ALIASES = {
@@ -121,7 +242,12 @@ function searchAllModels(rawQuery) {
  * ================================================================ */
 function renderSidebar() {
   const q = state.searchQuery.trim();
+  const pane = getFocusedPane();
   elTree.innerHTML = '';
+
+  document.querySelectorAll('.course-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.course === pane.courseId);
+  });
 
   if (q) {
     const matches = searchAllModels(q);
@@ -131,16 +257,13 @@ function renderSidebar() {
     }
     matches.forEach((m) => {
       const btn = document.createElement('button');
-      const isActive = m.courseId === state.courseId && m.topicCode === state.topicCode;
+      const isActive = m.courseId === pane.courseId && m.topicCode === pane.topicCode;
       btn.className = `topic-item ${m.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
       btn.innerHTML = `
         <span class="topic-code">${m.courseId === 'macro' ? 'MAC' : 'MIC'} ${m.topicCode}</span>
         <span><strong>${m.topicTitle}</strong><br/><small style="opacity:0.75">${m.simTitle}</small></span>
       `;
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.course-tab').forEach((t) => {
-          t.classList.toggle('active', t.dataset.course === m.courseId);
-        });
         selectTopic(m.courseId, m.unitId, m.topicCode);
       });
       elTree.appendChild(btn);
@@ -148,11 +271,11 @@ function renderSidebar() {
     return;
   }
 
-  const course = CURRICULUM[state.courseId];
+  const course = CURRICULUM[pane.courseId];
   course.units.forEach((unit) => {
     const group = document.createElement('div');
     group.className = 'unit-group';
-    if (unit.id !== state.unitId) {
+    if (unit.id !== pane.unitId) {
       group.classList.add('collapsed');
     }
 
@@ -169,10 +292,10 @@ function renderSidebar() {
 
     unit.topics.forEach((topic) => {
       const btn = document.createElement('button');
-      const isActive = topic.code === state.topicCode && unit.id === state.unitId;
-      btn.className = `topic-item ${state.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
+      const isActive = topic.code === pane.topicCode && unit.id === pane.unitId;
+      btn.className = `topic-item ${pane.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
       btn.innerHTML = `<span class="topic-code">${topic.code}</span><span>${topic.title}</span>`;
-      btn.addEventListener('click', () => selectTopic(state.courseId, unit.id, topic.code));
+      btn.addEventListener('click', () => selectTopic(pane.courseId, unit.id, topic.code));
       list.appendChild(btn);
     });
 
@@ -183,27 +306,30 @@ function renderSidebar() {
 }
 
 function updateSimBreadcrumb() {
-  const { course, unit, topic } = getActiveTopic();
-  elCrumbCourse.textContent = course.name;
-  elCrumbCourse.className = `badge badge-course ${state.courseId === 'macro' ? 'macro' : ''}`;
+  const pane = getFocusedPane();
+  const { course, unit, topic } = getTopicForPane(pane);
+  const panePrefix = state.compareMode ? `Graph ${state.activePane} · ` : '';
+  elCrumbCourse.textContent = `${panePrefix}${course.name}`;
+  elCrumbCourse.className = `badge badge-course ${pane.courseId === 'macro' ? 'macro' : ''}`;
   elCrumbUnit.textContent = `${unit.number}: ${unit.title}`;
   elCrumbTopic.textContent = `${topic.code} ${topic.title}`;
 }
 
 function selectTopic(courseId, unitId, topicCode, updateHash = true) {
-  state.courseId = courseId;
-  state.unitId = unitId;
-  state.topicCode = topicCode;
+  const pane = getFocusedPane();
+  pane.courseId = courseId;
+  pane.unitId = unitId;
+  pane.topicCode = topicCode;
 
-  const { topic } = getActiveTopic();
+  const { topic } = getTopicForPane(pane);
   const sim = ALL_SIMS[topic.sim];
-  state.simId = sim.id;
-  state.simState = { ...sim.defaultState, ...(topic.preset || {}) };
-  state.customLabels = { ...sim.defaultLabels };
-  state.axisScale = {};
-  state.activeScalePanel = 0;
+  pane.simId = sim.id;
+  pane.simState = { ...sim.defaultState, ...(topic.preset || {}) };
+  pane.customLabels = { ...sim.defaultLabels };
+  pane.axisScale = {};
+  pane.activeScalePanel = 0;
 
-  if (updateHash) {
+  if (updateHash && pane === state) {
     history.replaceState(null, '', `#model/${sim.id}`);
   }
 
@@ -235,27 +361,37 @@ function cancelSimTween() {
   }
 }
 
-function setSimState(patch) {
+function setSimStateForPane(paneKey, patch) {
   cancelSimTween();
-  state.simState = { ...state.simState, ...patch };
-  renderControlsPanel();
+  const pane = getPane(paneKey);
+  if (!pane) return;
+  pane.simState = { ...pane.simState, ...patch };
+  const focusedKey = state.compareMode ? state.activePane : 'A';
+  if (paneKey === focusedKey) {
+    renderControlsPanel();
+  }
   renderActiveSim();
+}
+
+function setSimState(patch) {
+  setSimStateForPane(state.compareMode ? state.activePane : 'A', patch);
 }
 
 function animateSimState(patch, duration = 280) {
   cancelSimTween();
-  const startState = { ...state.simState };
-  const targetState = { ...state.simState, ...patch };
+  const pane = getFocusedPane();
+  const startState = { ...pane.simState };
+  const targetState = { ...pane.simState, ...patch };
   const numericKeys = Object.keys(patch).filter(
     (k) => typeof startState[k] === 'number' && typeof patch[k] === 'number' && startState[k] !== patch[k]
   );
-  const immediate = { ...state.simState };
+  const immediate = { ...pane.simState };
   for (const [k, v] of Object.entries(patch)) {
     if (!numericKeys.includes(k)) immediate[k] = v;
   }
-  state.simState = immediate;
+  pane.simState = immediate;
   if (!numericKeys.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    state.simState = targetState;
+    pane.simState = targetState;
     renderControlsPanel();
     renderActiveSim();
     return;
@@ -265,17 +401,17 @@ function animateSimState(patch, duration = 280) {
   const step = (now) => {
     const raw = Math.min(1, (now - t0) / duration);
     const e = easeOutCubic(raw);
-    const frameState = { ...state.simState };
+    const frameState = { ...pane.simState };
     for (const k of numericKeys) {
       frameState[k] = startState[k] + (targetState[k] - startState[k]) * e;
     }
-    state.simState = frameState;
+    pane.simState = frameState;
     renderActiveSim();
     if (raw < 1) {
       activeTweenId = requestAnimationFrame(step);
     } else {
       activeTweenId = null;
-      state.simState = targetState;
+      pane.simState = targetState;
       renderControlsPanel();
       renderActiveSim();
     }
@@ -283,12 +419,130 @@ function animateSimState(patch, duration = 280) {
   activeTweenId = requestAnimationFrame(step);
 }
 
+function buildCompareModelOptionsHtml(selectedSimId) {
+  const micro = MODEL_DIRECTORY.filter((m) => m.courseId === 'micro');
+  const macro = MODEL_DIRECTORY.filter((m) => m.courseId === 'macro');
+  const renderOpts = (arr) => arr.map((m) => `<option value="${escapeHtml(m.simId)}" ${m.simId === selectedSimId ? 'selected' : ''}>${escapeHtml(m.title)}</option>`).join('');
+  return `<optgroup label="AP Microeconomics">${renderOpts(micro)}</optgroup><optgroup label="AP Macroeconomics">${renderOpts(macro)}</optgroup>`;
+}
+
+function ensureComparePaneShell() {
+  const existingA = elSimContainer.querySelector('.compare-pane[data-pane="A"]');
+  const existingB = elSimContainer.querySelector('.compare-pane[data-pane="B"]');
+  if (existingA && existingB) return { paneAEl: existingA, paneBEl: existingB };
+
+  elSimContainer.innerHTML = '';
+  const makePane = (key) => {
+    const paneEl = document.createElement('div');
+    paneEl.className = 'compare-pane';
+    paneEl.dataset.pane = key;
+
+    const bar = document.createElement('div');
+    bar.className = 'compare-pane-bar';
+
+    const tag = document.createElement('span');
+    tag.className = 'compare-pane-tag';
+    tag.textContent = `Graph ${key}`;
+
+    const sel = document.createElement('select');
+    sel.className = 'compare-model-select';
+    sel.setAttribute('aria-label', `Select model for Graph ${key}`);
+    sel.innerHTML = buildCompareModelOptionsHtml(getPane(key).simId);
+    sel.addEventListener('change', (e) => {
+      setActivePane(key);
+      loadModelIntoPane(key, e.target.value);
+    });
+
+    const pngBtn = document.createElement('button');
+    pngBtn.type = 'button';
+    pngBtn.className = 'compare-pane-btn';
+    pngBtn.dataset.panePng = key;
+    pngBtn.title = `Download Graph ${key} as PNG`;
+    pngBtn.textContent = 'PNG';
+    pngBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const bodyEl = paneEl.querySelector('.compare-pane-body');
+      const p = getPane(key);
+      whiteboard.exportSinglePanePNG(bodyEl, `econify-${p.simId}.png`);
+    });
+
+    bar.appendChild(tag);
+    bar.appendChild(sel);
+    bar.appendChild(pngBtn);
+
+    if (key === 'B') {
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'compare-pane-btn';
+      closeBtn.dataset.paneClose = 'true';
+      closeBtn.title = 'Close Side-by-Side View';
+      closeBtn.textContent = '✕';
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleCompareMode(false);
+      });
+      bar.appendChild(closeBtn);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'compare-pane-body';
+
+    paneEl.appendChild(bar);
+    paneEl.appendChild(body);
+
+    paneEl.addEventListener('pointerdown', () => {
+      if (state.activePane !== key) setActivePane(key);
+    });
+
+    return paneEl;
+  };
+
+  const paneAEl = makePane('A');
+  const paneBEl = makePane('B');
+  elSimContainer.appendChild(paneAEl);
+  elSimContainer.appendChild(paneBEl);
+  return { paneAEl, paneBEl };
+}
+
 function renderActiveSim(skipScalePanelRebuild = false) {
-  const sim = ALL_SIMS[state.simId];
-  if (!sim) return;
-  resetLastPanelsMeta();
-  setAxisScaleOverrides(state.axisScale);
-  const metrics = sim.render(elSimContainer, state.simState, state.customLabels, setSimState) || [];
+  let metrics = [];
+
+  if (!state.compareMode) {
+    elSimContainer.classList.remove('compare-active');
+    const sim = ALL_SIMS[state.simId];
+    if (!sim) return;
+    resetLastPanelsMeta();
+    setAxisScaleOverrides(state.axisScale);
+    metrics = sim.render(elSimContainer, state.simState, state.customLabels, setSimState) || [];
+    focusedPanelsMeta = [...getLastPanelsMeta()];
+  } else {
+    if (!state.paneB) {
+      const pairedSimId = COMPARE_PAIRINGS[state.simId] || (MACRO_SIMS[state.simId] ? 'supply_demand' : 'adas');
+      state.paneB = createPaneStateForSim(pairedSimId);
+    }
+    elSimContainer.classList.add('compare-active');
+    const { paneAEl, paneBEl } = ensureComparePaneShell();
+
+    const renderPane = (key, paneEl) => {
+      const pane = getPane(key);
+      const sim = ALL_SIMS[pane.simId];
+      if (!sim) return;
+      paneEl.classList.toggle('focused', state.activePane === key);
+      const sel = paneEl.querySelector('.compare-model-select');
+      if (sel && sel.value !== pane.simId) sel.value = pane.simId;
+      const bodyEl = paneEl.querySelector('.compare-pane-body');
+      resetLastPanelsMeta();
+      setAxisScaleOverrides(pane.axisScale);
+      const paneMetrics = sim.render(bodyEl, pane.simState, pane.customLabels, (patch) => setSimStateForPane(key, patch)) || [];
+      if (state.activePane === key) {
+        focusedPanelsMeta = [...getLastPanelsMeta()];
+        metrics = paneMetrics;
+      }
+    };
+
+    renderPane('A', paneAEl);
+    renderPane('B', paneBEl);
+  }
 
   elMetricsBar.innerHTML = metrics.map((m) => {
     const tone = ['pos', 'neg', 'warn'].includes(m.tone) ? m.tone : '';
@@ -308,18 +562,19 @@ function renderActiveSim(skipScalePanelRebuild = false) {
 
 function renderAxisScalePanel() {
   if (!elAxisScaleAccordion || !elAxisScaleControls) return;
-  const panels = getLastPanelsMeta();
+  const pane = getFocusedPane();
+  const panels = focusedPanelsMeta;
   if (!panels.length) {
     elAxisScaleAccordion.classList.add('hidden');
     return;
   }
   elAxisScaleAccordion.classList.remove('hidden');
-  if (state.activeScalePanel >= panels.length) state.activeScalePanel = 0;
-  const p = panels[state.activeScalePanel];
+  if (pane.activeScalePanel >= panels.length) pane.activeScalePanel = 0;
+  const p = panels[pane.activeScalePanel];
   const round2 = (v) => Math.round(v * 100) / 100;
 
   const panelTabsHtml = panels.length > 1
-    ? `<div class="scale-panel-tabs">${panels.map((pm, idx) => `<button type="button" class="scale-panel-btn ${idx === state.activeScalePanel ? 'active' : ''}" data-panel-idx="${idx}">${escapeHtml(pm.title || `Panel ${idx + 1}`)}</button>`).join('')}</div>`
+    ? `<div class="scale-panel-tabs">${panels.map((pm, idx) => `<button type="button" class="scale-panel-btn ${idx === pane.activeScalePanel ? 'active' : ''}" data-panel-idx="${idx}">${escapeHtml(pm.title || `Panel ${idx + 1}`)}</button>`).join('')}</div>`
     : '';
 
   elAxisScaleControls.innerHTML = `
@@ -353,22 +608,22 @@ function renderAxisScalePanel() {
 
   elAxisScaleControls.querySelectorAll('.scale-panel-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.activeScalePanel = Number(btn.dataset.panelIdx);
+      pane.activeScalePanel = Number(btn.dataset.panelIdx);
       renderAxisScalePanel();
     });
   });
 
   const getOv = (idx) => {
-    if (!state.axisScale[idx]) state.axisScale[idx] = {};
-    return state.axisScale[idx];
+    if (!pane.axisScale[idx]) pane.axisScale[idx] = {};
+    return pane.axisScale[idx];
   };
 
   elAxisScaleControls.querySelectorAll('.scale-zoom-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const action = btn.dataset.zoom;
-      const idx = state.activeScalePanel;
+      const idx = pane.activeScalePanel;
       if (action === 'reset') {
-        delete state.axisScale[idx];
+        delete pane.axisScale[idx];
         renderActiveSim();
         return;
       }
@@ -398,20 +653,46 @@ function renderAxisScalePanel() {
     });
   });
 
+  const inpXMin = elAxisScaleControls.querySelector('input[data-scale-key="xMin"]');
+  const inpXMax = elAxisScaleControls.querySelector('input[data-scale-key="xMax"]');
+  const inpYMin = elAxisScaleControls.querySelector('input[data-scale-key="yMin"]');
+  const inpYMax = elAxisScaleControls.querySelector('input[data-scale-key="yMax"]');
+  const inpStepX = elAxisScaleControls.querySelector('input[data-scale-key="tickStepX"]');
+  const inpStepY = elAxisScaleControls.querySelector('input[data-scale-key="tickStepY"]');
+
   elAxisScaleControls.querySelectorAll('input[data-scale-key]').forEach((inp) => {
     inp.addEventListener('input', () => {
       const key = inp.dataset.scaleKey;
       const num = parseFloat(inp.value);
-      if (!Number.isFinite(num)) return;
-      const idx = state.activeScalePanel;
-      const ov = getOv(idx);
-      if ((key === 'tickStepX' || key === 'tickStepY') && num <= 0) return;
+      if (!Number.isFinite(num)) {
+        inp.classList.add('is-invalid');
+        return;
+      }
+      if (key === 'tickStepX' || key === 'tickStepY') {
+        const bad = num <= 0;
+        inp.classList.toggle('is-invalid', bad);
+        if (bad) return;
+      } else {
+        inp.classList.remove('is-invalid');
+      }
+
+      const curXMin = parseFloat(inpXMin.value);
+      const curXMax = parseFloat(inpXMax.value);
+      const curYMin = parseFloat(inpYMin.value);
+      const curYMax = parseFloat(inpYMax.value);
+      const badX = !Number.isFinite(curXMin) || !Number.isFinite(curXMax) || curXMax <= curXMin;
+      const badY = !Number.isFinite(curYMin) || !Number.isFinite(curYMax) || curYMax <= curYMin;
+      inpXMin.classList.toggle('is-invalid', badX);
+      inpXMax.classList.toggle('is-invalid', badX);
+      inpYMin.classList.toggle('is-invalid', badY);
+      inpYMax.classList.toggle('is-invalid', badY);
+
+      const badStepX = !Number.isFinite(parseFloat(inpStepX.value)) || parseFloat(inpStepX.value) <= 0;
+      const badStepY = !Number.isFinite(parseFloat(inpStepY.value)) || parseFloat(inpStepY.value) <= 0;
+      if (badX || badY || badStepX || badStepY) return;
+
+      const ov = getOv(pane.activeScalePanel);
       ov[key] = num;
-      const curXMin = Number.isFinite(ov.xMin) ? ov.xMin : p.defaultXMin;
-      const curXMax = Number.isFinite(ov.xMax) ? ov.xMax : p.defaultXMax;
-      const curYMin = Number.isFinite(ov.yMin) ? ov.yMin : p.defaultYMin;
-      const curYMax = Number.isFinite(ov.yMax) ? ov.yMax : p.defaultYMax;
-      if (curXMax <= curXMin || curYMax <= curYMin) return;
       renderActiveSim(true);
     });
   });
@@ -419,7 +700,7 @@ function renderAxisScalePanel() {
   const ticksCb = elAxisScaleControls.querySelector('#scale-show-ticks');
   if (ticksCb) {
     ticksCb.addEventListener('change', (e) => {
-      const ov = getOv(state.activeScalePanel);
+      const ov = getOv(pane.activeScalePanel);
       ov.showTicks = e.target.checked;
       renderActiveSim();
     });
@@ -427,13 +708,14 @@ function renderAxisScalePanel() {
 }
 
 function renderControlsPanel() {
-  const sim = ALL_SIMS[state.simId];
-  const { topic } = getActiveTopic();
+  const pane = getFocusedPane();
+  const sim = ALL_SIMS[pane.simId];
+  const { topic } = getTopicForPane(pane);
   if (!sim) return;
 
   // AP Exam Scenarios Dropdown
   const presets = sim.presets || [];
-  elPresetSelect.innerHTML = '<option value="">Choose an AP Exam Scenario...</option>' + presets.map((p, idx) => `<option value="${idx}">${p.name}</option>`).join('');
+  elPresetSelect.innerHTML = '<option value="">Choose an AP Exam Scenario...</option>' + presets.map((p, idx) => `<option value="${idx}">${escapeHtml(p.name)}</option>`).join('');
   elPresetSelect.onchange = (e) => {
     const idx = e.target.value;
     if (idx !== '' && presets[Number(idx)]) {
@@ -448,11 +730,11 @@ function renderControlsPanel() {
     row.className = 'ctrl-row';
 
     if (ctrl.type === 'slider') {
-      const val = state.simState[ctrl.key];
+      const val = pane.simState[ctrl.key];
       row.innerHTML = `
         <div class="ctrl-top">
-          <span>${ctrl.label}</span>
-          <span class="ctrl-val">${val}</span>
+          <span>${escapeHtml(ctrl.label)}</span>
+          <input type="number" class="ctrl-val-input" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${val}" aria-label="${escapeHtml(ctrl.label)}" />
         </div>
         <div class="ctrl-slider-wrap">
           <button class="ctrl-step-btn" data-dir="-1" aria-label="Decrease">−</button>
@@ -460,54 +742,74 @@ function renderControlsPanel() {
           <button class="ctrl-step-btn" data-dir="1" aria-label="Increase">+</button>
         </div>
       `;
-      const input = row.querySelector('input');
-      const valSpan = row.querySelector('.ctrl-val');
-      const updateVal = (next) => {
-        cancelSimTween();
-        const clamped = Math.max(ctrl.min, Math.min(ctrl.max, Number(next)));
-        const rounded = Math.round(clamped * 1000) / 1000;
-        input.value = rounded;
-        valSpan.textContent = rounded;
-        state.simState[ctrl.key] = rounded;
-        renderActiveSim();
+      const rangeInput = row.querySelector('input[type="range"]');
+      const numInput = row.querySelector('.ctrl-val-input');
+      const syncSelects = () => {
         elControls.querySelectorAll('select[data-ctrl-key]').forEach((sel) => {
           const k = sel.dataset.ctrlKey;
-          if (k in state.simState && sel.value !== String(state.simState[k])) {
-            sel.value = String(state.simState[k]);
+          if (k in pane.simState && sel.value !== String(pane.simState[k])) {
+            sel.value = String(pane.simState[k]);
           }
         });
       };
-      input.addEventListener('input', (e) => updateVal(e.target.value));
+      const updateVal = (next, syncNumBox = true) => {
+        cancelSimTween();
+        const clamped = Math.max(ctrl.min, Math.min(ctrl.max, Number(next)));
+        const rounded = Math.round(clamped * 1000) / 1000;
+        rangeInput.value = rounded;
+        if (syncNumBox) numInput.value = rounded;
+        pane.simState[ctrl.key] = rounded;
+        renderActiveSim();
+        syncSelects();
+      };
+      rangeInput.addEventListener('input', (e) => updateVal(e.target.value, true));
+      numInput.addEventListener('input', (e) => {
+        const parsed = parseFloat(e.target.value);
+        if (!Number.isFinite(parsed)) return;
+        if (parsed >= ctrl.min && parsed <= ctrl.max) {
+          updateVal(parsed, false);
+        }
+      });
+      const commitNumInput = () => {
+        const parsed = parseFloat(numInput.value);
+        if (!Number.isFinite(parsed)) {
+          numInput.value = pane.simState[ctrl.key];
+          return;
+        }
+        updateVal(parsed, true);
+      };
+      numInput.addEventListener('change', commitNumInput);
+      numInput.addEventListener('blur', commitNumInput);
       row.querySelectorAll('.ctrl-step-btn').forEach((b) => {
-        b.addEventListener('click', () => updateVal(Number(state.simState[ctrl.key]) + Number(b.dataset.dir) * ctrl.step));
+        b.addEventListener('click', () => updateVal(Number(pane.simState[ctrl.key]) + Number(b.dataset.dir) * ctrl.step, true));
       });
     } else if (ctrl.type === 'toggle') {
-      const checked = Boolean(state.simState[ctrl.key]);
+      const checked = Boolean(pane.simState[ctrl.key]);
       row.innerHTML = `
         <label class="ctrl-toggle">
-          <span>${ctrl.label}</span>
+          <span>${escapeHtml(ctrl.label)}</span>
           <input type="checkbox" ${checked ? 'checked' : ''} />
         </label>
       `;
       row.querySelector('input').addEventListener('change', (e) => {
         cancelSimTween();
-        state.simState[ctrl.key] = e.target.checked;
+        pane.simState[ctrl.key] = e.target.checked;
         renderActiveSim();
       });
     } else if (ctrl.type === 'select') {
-      const cur = state.simState[ctrl.key];
+      const cur = pane.simState[ctrl.key];
       row.innerHTML = `
-        <div class="ctrl-top"><span>${ctrl.label}</span></div>
+        <div class="ctrl-top"><span>${escapeHtml(ctrl.label)}</span></div>
         <select class="ctrl-select" data-ctrl-key="${ctrl.key}">
-          ${ctrl.options.map((o) => `<option value="${o.value}" ${o.value === cur ? 'selected' : ''}>${o.label}</option>`).join('')}
+          ${ctrl.options.map((o) => `<option value="${escapeHtml(o.value)}" ${o.value === cur ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
         </select>
       `;
       row.querySelector('select').addEventListener('change', (e) => {
         cancelSimTween();
         if (typeof ctrl.onChange === 'function') {
-          ctrl.onChange(e.target.value, state.simState, animateSimState);
+          ctrl.onChange(e.target.value, pane.simState, animateSimState);
         } else {
-          state.simState[ctrl.key] = e.target.value;
+          pane.simState[ctrl.key] = e.target.value;
           renderActiveSim();
         }
       });
@@ -518,7 +820,7 @@ function renderControlsPanel() {
       const btn = document.createElement('button');
       btn.className = 'ctrl-action-btn';
       btn.textContent = ctrl.label;
-      btn.addEventListener('click', () => ctrl.onClick(state.simState, animateSimState));
+      btn.addEventListener('click', () => ctrl.onClick(pane.simState, animateSimState));
       row.appendChild(btn);
     }
 
@@ -590,8 +892,9 @@ function setWorkspaceMode(mode) {
 function openLabelModal() {
   ensureSimInitialized();
   if (!elHomeView.classList.contains('hidden')) showWorkspace();
+  const pane = getFocusedPane();
   elLabelFields.innerHTML = '';
-  for (const [key, val] of Object.entries(state.customLabels)) {
+  for (const [key, val] of Object.entries(pane.customLabels)) {
     const wrap = document.createElement('label');
     wrap.className = 'label-field';
     const span = document.createElement('span');
@@ -609,6 +912,19 @@ function openLabelModal() {
 
 function closeLabelModal() {
   elLabelModal.classList.add('hidden');
+}
+
+function downloadCurrentPNG() {
+  if (!elHomeView.classList.contains('hidden')) {
+    ensureSimInitialized();
+    showWorkspace();
+  }
+  const filename = state.mode === 'whiteboard'
+    ? 'econify-whiteboard.png'
+    : state.compareMode && state.paneB
+      ? `econify-${state.simId}-vs-${state.paneB.simId}.png`
+      : `ap-${state.courseId}-${state.topicCode}-${state.simId}.png`;
+  whiteboard.exportPNG(elSimContainer, filename);
 }
 
 /* ================================================================
@@ -682,13 +998,19 @@ document.addEventListener('click', (e) => {
 
 document.getElementById('btn-reset-sim').addEventListener('click', () => {
   ensureSimInitialized();
-  const { topic } = getActiveTopic();
-  const sim = ALL_SIMS[state.simId];
-  state.customLabels = { ...sim.defaultLabels };
-  state.axisScale = {};
-  state.activeScalePanel = 0;
+  const pane = getFocusedPane();
+  const { topic } = getTopicForPane(pane);
+  const sim = ALL_SIMS[pane.simId];
+  pane.customLabels = { ...sim.defaultLabels };
+  pane.axisScale = {};
+  pane.activeScalePanel = 0;
   animateSimState({ ...sim.defaultState, ...(topic.preset || {}) });
 });
+
+// Side-by-Side Compare Mode & Stage PNG Download
+if (btnCompareMode) btnCompareMode.addEventListener('click', () => toggleCompareMode());
+if (btnMenuCompare) btnMenuCompare.addEventListener('click', () => toggleCompareMode());
+if (btnStageDownloadPng) btnStageDownloadPng.addEventListener('click', downloadCurrentPNG);
 
 // Edit Labels Modal & Edit Axis Scaling Shortcut
 document.getElementById('btn-edit-labels').addEventListener('click', openLabelModal);
@@ -719,29 +1041,22 @@ elLabelFields.addEventListener('keydown', (e) => {
   }
 });
 document.getElementById('btn-reset-labels').addEventListener('click', () => {
-  state.customLabels = { ...ALL_SIMS[state.simId].defaultLabels };
+  const pane = getFocusedPane();
+  pane.customLabels = { ...ALL_SIMS[pane.simId].defaultLabels };
   openLabelModal();
   renderActiveSim();
 });
 document.getElementById('btn-apply-labels').addEventListener('click', () => {
+  const pane = getFocusedPane();
   elLabelFields.querySelectorAll('input[data-lbl-key]').forEach((inp) => {
-    state.customLabels[inp.dataset.lblKey] = inp.value;
+    pane.customLabels[inp.dataset.lblKey] = inp.value;
   });
   closeLabelModal();
   renderActiveSim();
 });
 
-// Export PNG
-document.getElementById('btn-export-png').addEventListener('click', () => {
-  if (!elHomeView.classList.contains('hidden')) {
-    ensureSimInitialized();
-    showWorkspace();
-  }
-  const filename = state.mode === 'whiteboard'
-    ? 'econify-whiteboard.png'
-    : `ap-${state.courseId}-${state.topicCode}-${state.simId}.png`;
-  whiteboard.exportPNG(elSimContainer, filename);
-});
+// Export PNG (Tools dropdown)
+document.getElementById('btn-export-png').addEventListener('click', downloadCurrentPNG);
 
 // Presentation Mode
 const btnExitPresent = document.getElementById('btn-exit-present');

@@ -39,19 +39,20 @@ export const MACRO_SIMS = {
     ],
     render(container, st, lbl) {
       const c = getThemeColors();
+      const uid = `cfm${Math.random().toString(36).slice(2, 7)}`;
       const svg = svgEl('svg', { viewBox: '0 0 840 490', xmlns: 'http://www.w3.org/2000/svg' });
 
       const defs = svgEl('defs');
-      const patMinor = svgEl('pattern', { id: 'cfm-minor', width: 16, height: 16, patternUnits: 'userSpaceOnUse' });
+      const patMinor = svgEl('pattern', { id: `${uid}-minor`, width: 16, height: 16, patternUnits: 'userSpaceOnUse' });
       patMinor.appendChild(svgEl('path', { d: 'M 16 0 L 0 0 0 16', fill: 'none', stroke: c.paperMinor, 'stroke-width': 1 }));
       defs.appendChild(patMinor);
-      const patMajor = svgEl('pattern', { id: 'cfm-major', width: 80, height: 80, patternUnits: 'userSpaceOnUse' });
-      patMajor.appendChild(svgEl('rect', { width: 80, height: 80, fill: 'url(#cfm-minor)' }));
+      const patMajor = svgEl('pattern', { id: `${uid}-major`, width: 80, height: 80, patternUnits: 'userSpaceOnUse' });
+      patMajor.appendChild(svgEl('rect', { width: 80, height: 80, fill: `url(#${uid}-minor)` }));
       patMajor.appendChild(svgEl('path', { d: 'M 80 0 L 0 0 0 80', fill: 'none', stroke: c.paperMajor, 'stroke-width': 1.25 }));
       defs.appendChild(patMajor);
 
       const mkArrow = (id, color) => {
-        const m = svgEl('marker', { id, viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto' });
+        const m = svgEl('marker', { id: `${uid}-${id}`, viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto' });
         m.appendChild(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: color }));
         defs.appendChild(m);
       };
@@ -61,7 +62,7 @@ export const MACRO_SIMS = {
       svg.appendChild(defs);
 
       svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 840, height: 490, fill: c.bg }));
-      svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 840, height: 490, fill: 'url(#cfm-major)' }));
+      svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 840, height: 490, fill: `url(#${uid}-major)` }));
 
       const haloText = (attrs, txt) => {
         svg.appendChild(svgEl('text', {
@@ -104,7 +105,7 @@ export const MACRO_SIMS = {
       box(616, 224, 178, 66, 'Firms', 'Produce & Pay Income', softGreen, '#16a34a');
 
       // Outer Money Flow (Clockwise)
-      const path = (d, color, dashed = false, marker = 'url(#cf-money)') => {
+      const path = (d, color, dashed = false, marker = `url(#${uid}-cf-money)`) => {
         svg.appendChild(svgEl('path', {
           d, fill: 'none', stroke: color, 'stroke-width': 2.8,
           'stroke-dasharray': dashed ? '7,5' : null,
@@ -125,12 +126,12 @@ export const MACRO_SIMS = {
       haloText({ x: 158, y: 444, fill: '#16a34a', 'font-size': 12, 'font-weight': 800, 'text-anchor': 'middle' }, 'Wages, Rent, Interest, Profit');
 
       // Inner Real Flow (Counter-Clockwise)
-      path('M 315 114 Q 182 136 182 220', '#2563eb', true, 'url(#cf-real)');
+      path('M 315 114 Q 182 136 182 220', '#2563eb', true, `url(#${uid}-cf-real)`);
       haloText({ x: 238, y: 162, fill: '#2563eb', 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle' }, 'Goods & Services');
-      path('M 658 224 Q 658 136 529 114', '#2563eb', true, 'url(#cf-real)');
-      path('M 182 290 Q 182 380 311 404', '#2563eb', true, 'url(#cf-real)');
+      path('M 658 224 Q 658 136 529 114', '#2563eb', true, `url(#${uid}-cf-real)`);
+      path('M 182 290 Q 182 380 311 404', '#2563eb', true, `url(#${uid}-cf-real)`);
       haloText({ x: 232, y: 358, fill: '#2563eb', 'font-size': 11, 'font-weight': 700, 'text-anchor': 'middle' }, 'Factors of Prod.');
-      path('M 525 404 Q 658 380 658 294', '#2563eb', true, 'url(#cf-real)');
+      path('M 525 404 Q 658 380 658 294', '#2563eb', true, `url(#${uid}-cf-real)`);
 
       // Center Leakages & Injections Box (clean top header + divider + 3 spaced rows)
       if (st.showLeakages) {
@@ -151,7 +152,7 @@ export const MACRO_SIMS = {
         });
         svg.appendChild(gLeak);
 
-        path('M 420 194 L 420 128', '#9333ea', false, 'url(#cf-inj)');
+        path('M 420 194 L 420 128', '#9333ea', false, `url(#${uid}-cf-inj)`);
         haloText({ x: 432, y: 164, fill: '#9333ea', 'font-size': 11.5, 'font-weight': 800 }, 'G + I + X');
       }
 
@@ -370,8 +371,8 @@ export const MACRO_SIMS = {
       ]},
       { type: 'slider', key: 'shockAmt', label: 'Shock Amount (CA$)', min: 2000, max: 40000, step: 2000 }
     ],
-    render(container, st, lbl) {
-      const rrRate = st.rrPct / 100;
+    render(container, st, lbl, setState) {
+      const rrRate = Math.max(0.01, st.rrPct / 100);
       const mult = 1 / rrRate;
 
       let dd = st.deposits;
@@ -399,6 +400,7 @@ export const MACRO_SIMS = {
 
       const totalAssets = rr + er + loans + bonds;
       const totalLiab = dd + st.equity;
+      const isBaseline = st.shockType === 'none';
 
       container.innerHTML = `
         <div class="interactive-card-grid">
@@ -407,25 +409,36 @@ export const MACRO_SIMS = {
             <div class="t-account-cols">
               <div class="t-account-col">
                 <h4>Assets</h4>
-                <div class="t-row"><span>Required Reserves (${st.rrPct}%)</span><strong>${fmtMoney(rr)}</strong></div>
-                <div class="t-row"><span>Excess Reserves</span><strong style="color:#16a34a">${fmtMoney(er)}</strong></div>
+                <div class="t-row"><span>Required Reserves (<input class="t-inline-input is-pct" type="number" data-t-field="rrPct" min="1" max="50" step="1" value="${st.rrPct}" aria-label="Reserve requirement percent" />%)</span><strong>${fmtMoney(rr)}</strong></div>
+                <div class="t-row"><span>Excess Reserves</span><span class="t-inline-wrap">${isBaseline ? `CA$<input class="t-inline-input is-pos" type="number" data-t-field="extraER" min="0" max="200000" step="500" value="${st.extraER}" aria-label="Excess reserves" />` : `<strong style="color:#16a34a">${fmtMoney(er)}</strong>`}</span></div>
                 <div class="t-row"><span>Loans</span><strong>${fmtMoney(loans)}</strong></div>
                 <div class="t-row total"><span>Total Assets</span><span>${fmtMoney(totalAssets)}</span></div>
               </div>
               <div class="t-account-col">
                 <h4>Liabilities &amp; Equity</h4>
-                <div class="t-row"><span>Demand Deposits</span><strong>${fmtMoney(dd)}</strong></div>
-                <div class="t-row"><span>Owner’s Equity</span><strong>${fmtMoney(st.equity)}</strong></div>
+                <div class="t-row"><span>Demand Deposits</span><span class="t-inline-wrap">${isBaseline ? `CA$<input class="t-inline-input" type="number" data-t-field="deposits" min="1000" max="1000000" step="1000" value="${st.deposits}" aria-label="Demand deposits" />` : `<strong>${fmtMoney(dd)}</strong>`}</span></div>
+                <div class="t-row"><span>Owner’s Equity</span><span class="t-inline-wrap">CA$<input class="t-inline-input" type="number" data-t-field="equity" min="0" max="500000" step="1000" value="${st.equity}" aria-label="Owner's equity" /></span></div>
                 <div class="t-row" style="opacity:0"><span>—</span><span>—</span></div>
                 <div class="t-row total"><span>Total Liab. &amp; Equity</span><span>${fmtMoney(totalLiab)}</span></div>
               </div>
             </div>
           </div>
           <div style="font-size:13px;color:var(--text-muted);text-align:center">
-            Money Multiplier = <strong>1 / ${rrRate.toFixed(2)} = ${r1(mult)}</strong> · Immediate Loanable Excess Reserves = <strong>${fmtMoney(er)}</strong>
+            Edit boxed values directly · Money Multiplier = <strong>1 / ${rrRate.toFixed(2)} = ${r1(mult)}</strong> · Immediate Loanable Excess Reserves = <strong>${fmtMoney(er)}</strong>
           </div>
         </div>
       `;
+
+      container.querySelectorAll('input[data-t-field]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          const key = e.target.dataset.tField;
+          const raw = Number(e.target.value);
+          if (!Number.isFinite(raw)) { e.target.value = st[key]; return; }
+          if (key === 'rrPct') setState({ rrPct: Math.max(1, Math.min(50, raw)) });
+          else if (key === 'deposits') setState({ deposits: Math.max(1000, raw) });
+          else setState({ [key]: Math.max(0, raw) });
+        });
+      });
 
       return [
         { label: 'Money Multiplier (1/rr)', value: `${r1(mult)}×` },

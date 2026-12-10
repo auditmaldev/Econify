@@ -1115,27 +1115,27 @@ export const MICRO_SIMS = {
         <div class="interactive-card-grid">
           <div style="text-align:center">
             <h2 style="font-size:18px;margin-bottom:4px">${escapeHtml(lbl.title)}</h2>
-            <p style="font-size:12.5px;color:var(--text-muted)">Edit any payoff directly — <strong style="color:#2563eb">${escapeHtml(lbl.p1)}</strong> (left, blue) vs. <strong style="color:#dc2626">${escapeHtml(lbl.p2)}</strong> (right, red)</p>
+            <p style="font-size:12.5px;color:var(--text-muted)">Edit any payoff or strategy name directly — <strong style="color:#2563eb">${escapeHtml(lbl.p1)}</strong> (left, blue) vs. <strong style="color:#dc2626">${escapeHtml(lbl.p2)}</strong> (right, red)</p>
           </div>
           <table class="econ-table">
             <thead>
               <tr>
-                <th rowspan="2" style="width:140px">${escapeHtml(lbl.p1)} \\ ${escapeHtml(lbl.p2)}</th>
+                <th rowspan="2" style="width:150px">${escapeHtml(lbl.p1)} \\ ${escapeHtml(lbl.p2)}</th>
                 <th colspan="2" style="color:#dc2626">${escapeHtml(lbl.p2)}</th>
               </tr>
               <tr>
-                <th>${escapeHtml(st.c1)}</th>
-                <th>${escapeHtml(st.c2)}</th>
+                <th><input class="matrix-label-input is-p2" type="text" data-strat="c1" value="${escapeHtml(st.c1)}" aria-label="Column strategy 1" /></th>
+                <th><input class="matrix-label-input is-p2" type="text" data-strat="c2" value="${escapeHtml(st.c2)}" aria-label="Column strategy 2" /></th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th style="color:#2563eb">${escapeHtml(st.r1)}</th>
+                <th><input class="matrix-label-input is-p1" type="text" data-strat="r1" value="${escapeHtml(st.r1)}" aria-label="Row strategy 1" /></th>
                 ${cellHtml('m00', 0, 0)}
                 ${cellHtml('m01', 0, 1)}
               </tr>
               <tr>
-                <th style="color:#2563eb">${escapeHtml(st.r2)}</th>
+                <th><input class="matrix-label-input is-p1" type="text" data-strat="r2" value="${escapeHtml(st.r2)}" aria-label="Row strategy 2" /></th>
                 ${cellHtml('m10', 1, 0)}
                 ${cellHtml('m11', 1, 1)}
               </tr>
@@ -1151,6 +1151,15 @@ export const MICRO_SIMS = {
           const next = [...st[cell]];
           next[idx] = Number(e.target.value) || 0;
           setState({ [cell]: next });
+        });
+      });
+
+      container.querySelectorAll('input[data-strat]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          const key = e.target.dataset.strat;
+          const val = e.target.value.trim();
+          if (val) setState({ [key]: val });
+          else e.target.value = st[key];
         });
       });
 
