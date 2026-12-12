@@ -1,42 +1,24 @@
 /**
- * Econify Zero-Dependency Supabase Auth & Cloud Storage Client
+ * Econify Zero-Dependency Neon Auth & Data API Client
  *
- * Uses native fetch() directly against Supabase GoTrue (/auth/v1) and
- * PostgREST (/rest/v1) so Econify keeps a strict `script-src 'self'` CSP
- * with zero third-party script dependencies.
+ * Uses native fetch() directly against Neon Auth (Managed Better Auth) and
+ * the Neon Data API (PostgREST-compatible REST API) so Econify stays 100%
+ * static with a strict `script-src 'self'` CSP and zero third-party scripts.
  */
-import { AUTH_CONFIG, isAuthConfigured, getSupabaseBaseUrl } from './authConfig.js';
+import {
+  isAuthConfigured,
+  getNeonAuthBaseUrl,
+  getNeonDataApiBaseUrl
+} from './authConfig.js';
 
-const SESSION_STORAGE_KEY = 'econify_auth_session_v1';
-const REFRESH_BUFFER_SEC = 60;
+const JWT_REFRESH_BUFFER_SEC = 45;
 
-let currentSession = null;
+let currentUser = null;
 let currentProfile = null;
+let currentJwt = null;
+let currentJwtExp = 0;
+let pendingResetToken = null;
 const listeners = new Set();
-
-function readStoredSession() {
-  try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || !parsed.access_token) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredSession(session) {
-  try {
-    if (!session) {
-      window.localStorage.removeItem(SESSION_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    }
-  } catch {
-    // Ignore storage errors in private browsing
-  }
-}
 
 function notifyListeners() {
   const snapshot = getAuthState();
@@ -47,18 +29,6 @@ function notifyListeners() {
       // Keep other listeners running
     }
   });
-}
-
-function buildHeaders(accessToken = null, extra = {}) {
-  const headers = {
-    apikey: AUTH_CONFIG.SUPABASE_ANON_KEY,
-    'Content-Type': 'application/json',
-    ...extra
-  };
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return headers;
 }
 
 async function parseJsonSafe(res) {
@@ -74,32 +44,54 @@ async function parseJsonSafe(res) {
 function extractErrorMessage(data, fallback) {
   if (!data || typeof data !== 'object') return fallback;
   return (
-    data.error_description ||
-    data.msg ||
     data.message ||
+    data.error_description ||
     data.error ||
+    data.code ||
     fallback
   );
 }
 
-function normalizeSession(raw) {
-  if (!raw || !raw.access_token) return null;
-  const expiresIn = Number(raw.expires_in) || 3600;
-  const expiresAt = Number(raw.expires_at) || Math.floor(Date.now() / 1000) + expiresIn;
+function decodeJwtExp(jwt) {
+  if (typeof jwt !== 'string') return 0;
+  const parts = jwt.split('.');
+  if (parts.length !== 3) return 0;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '==='.slice((b64.length + 3) % 4);
+    const payload = JSON.parse(atob(padded));
+    return Number(payload?.exp) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function storeJwt(jwt) {
+  if (typeof jwt === 'string' && jwt.split('.').length === 3) {
+    currentJwt = jwt;
+    currentJwtExp = decodeJwtExp(jwt) || Math.floor(Date.now() / 1000) + 840;
+  }
+}
+
+function normalizeUser(rawUser) {
+  if (!rawUser || !rawUser.id) return null;
+  const displayName = String(rawUser.name || rawUser.user_metadata?.display_name || '').trim();
   return {
-    access_token: raw.access_token,
-    refresh_token: raw.refresh_token || '',
-    token_type: raw.token_type || 'bearer',
-    expires_at: expiresAt,
-    user: raw.user || null
+    id: String(rawUser.id),
+    email: String(rawUser.email || ''),
+    name: displayName,
+    emailVerified: Boolean(rawUser.emailVerified),
+    user_metadata: { display_name: displayName }
   };
 }
 
-function setSession(session) {
-  currentSession = session ? normalizeSession(session) : null;
-  writeStoredSession(currentSession);
-  if (!currentSession) {
+function setAuthSession(user, jwt = null) {
+  currentUser = normalizeUser(user);
+  if (jwt) storeJwt(jwt);
+  if (!currentUser) {
     currentProfile = null;
+    currentJwt = null;
+    currentJwtExp = 0;
   }
   notifyListeners();
 }
@@ -112,41 +104,100 @@ export function onAuthChange(listener) {
 export function getAuthState() {
   return {
     configured: isAuthConfigured(),
-    signedIn: Boolean(currentSession && currentSession.user),
-    user: currentSession?.user || null,
+    signedIn: Boolean(currentUser),
+    user: currentUser,
     profile: currentProfile
   };
 }
 
-async function authRequest(path, { method = 'GET', body = null, accessToken = null } = {}) {
+async function authFetch(path, { method = 'GET', body = null } = {}) {
   if (!isAuthConfigured()) {
-    throw new Error('Accounts are not configured yet. Add your Supabase URL and Anon Key in js/authConfig.js.');
+    throw new Error('Accounts are not configured yet. Add your Neon Auth URL and Data API URL in js/authConfig.js.');
   }
-  const url = `${getSupabaseBaseUrl()}${path}`;
+  const url = `${getNeonAuthBaseUrl()}${path}`;
+  const headers = {};
+  if (body !== null) {
+    headers['Content-Type'] = 'application/json';
+  }
   const res = await fetch(url, {
     method,
-    headers: buildHeaders(accessToken),
-    body: body ? JSON.stringify(body) : undefined
+    credentials: 'include',
+    headers,
+    body: body !== null ? JSON.stringify(body) : undefined
   });
+
+  const headerJwt = res.headers.get('set-auth-jwt');
+  if (headerJwt) storeJwt(headerJwt);
+
   const data = await parseJsonSafe(res);
   if (!res.ok) {
     throw new Error(extractErrorMessage(data, `Request failed (${res.status})`));
   }
-  return data;
+  return { data, headerJwt };
 }
 
-async function restRequest(path, { method = 'GET', body = null, prefer = null } = {}) {
-  const token = await getValidAccessToken();
-  if (!token) {
+async function refreshSessionAndJwt() {
+  if (!isAuthConfigured()) return null;
+  try {
+    const { data, headerJwt } = await authFetch('/get-session', { method: 'GET' });
+    const user = data?.user || null;
+    if (!user) {
+      setAuthSession(null);
+      return null;
+    }
+    const jwtFromBody = typeof data?.session?.token === 'string' && data.session.token.split('.').length === 3
+      ? data.session.token
+      : null;
+    setAuthSession(user, headerJwt || jwtFromBody);
+
+    // Fallback to Better Auth JWT plugin /token endpoint if set-auth-jwt header wasn't present
+    if (!currentJwt) {
+      try {
+        const tokRes = await authFetch('/token', { method: 'GET' });
+        if (tokRes.data?.token) storeJwt(tokRes.data.token);
+      } catch {
+        // Ignore if /token is unavailable
+      }
+    }
+    return currentJwt;
+  } catch {
+    return null;
+  }
+}
+
+async function getValidJwt(forceRefresh = false) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!forceRefresh && currentJwt && nowSec < currentJwtExp - JWT_REFRESH_BUFFER_SEC) {
+    return currentJwt;
+  }
+  return refreshSessionAndJwt();
+}
+
+async function restRequest(path, { method = 'GET', body = null, prefer = null } = {}, retried = false) {
+  if (!isAuthConfigured()) {
+    throw new Error('Accounts are not configured yet. Add your Neon Auth URL and Data API URL in js/authConfig.js.');
+  }
+  const jwt = await getValidJwt(retried);
+  if (!jwt) {
     throw new Error('Please sign in to continue.');
   }
-  const extra = prefer ? { Prefer: prefer } : {};
-  const url = `${getSupabaseBaseUrl()}${path}`;
+  const headers = {
+    Authorization: `Bearer ${jwt}`,
+    'Content-Type': 'application/json'
+  };
+  if (prefer) headers.Prefer = prefer;
+
+  const url = `${getNeonDataApiBaseUrl()}${path}`;
   const res = await fetch(url, {
     method,
-    headers: buildHeaders(token, extra),
-    body: body ? JSON.stringify(body) : undefined
+    headers,
+    body: body !== null ? JSON.stringify(body) : undefined
   });
+
+  if (res.status === 401 && !retried) {
+    return restRequest(path, { method, body, prefer }, true);
+  }
+
   const data = await parseJsonSafe(res);
   if (!res.ok) {
     throw new Error(extractErrorMessage(data, `Database request failed (${res.status})`));
@@ -154,165 +205,104 @@ async function restRequest(path, { method = 'GET', body = null, prefer = null } 
   return data;
 }
 
-async function refreshSession() {
-  if (!currentSession?.refresh_token || !isAuthConfigured()) {
-    setSession(null);
-    return null;
-  }
-  try {
-    const data = await authRequest('/auth/v1/token?grant_type=refresh_token', {
-      method: 'POST',
-      body: { refresh_token: currentSession.refresh_token }
-    });
-    if (data?.access_token) {
-      setSession(data);
-      return currentSession.access_token;
-    }
-  } catch {
-    setSession(null);
-  }
-  return null;
-}
-
-async function getValidAccessToken() {
-  if (!currentSession?.access_token) return null;
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (currentSession.expires_at && nowSec >= currentSession.expires_at - REFRESH_BUFFER_SEC) {
-    return refreshSession();
-  }
-  return currentSession.access_token;
-}
-
 export async function fetchProfile() {
-  if (!currentSession?.user?.id) {
+  if (!currentUser?.id) {
     currentProfile = null;
     return null;
   }
   try {
-    const uid = encodeURIComponent(currentSession.user.id);
-    const rows = await restRequest(`/rest/v1/profiles?id=eq.${uid}&select=id,email,display_name,plan,onboarding_done`);
+    const uid = encodeURIComponent(currentUser.id);
+    const rows = await restRequest(`/profiles?id=eq.${uid}&select=id,email,display_name,plan,onboarding_done`);
     if (Array.isArray(rows) && rows.length > 0) {
       currentProfile = rows[0];
       notifyListeners();
       return currentProfile;
     }
+
+    // First-time user: auto-create their free profile row under RLS
+    const created = await restRequest('/profiles', {
+      method: 'POST',
+      prefer: 'resolution=ignore-duplicates,return=representation',
+      body: {
+        id: currentUser.id,
+        email: currentUser.email,
+        display_name: currentUser.name.slice(0, 80),
+        plan: 'free'
+      }
+    });
+    if (Array.isArray(created) && created.length > 0) {
+      currentProfile = created[0];
+      notifyListeners();
+      return currentProfile;
+    }
   } catch {
-    // Keep signed-in user state even if profile table isn't migrated yet
+    // Keep signed-in user state even if neon/schema.sql hasn't been run yet
   }
   return currentProfile;
 }
 
 /**
- * Inspect URL hash for Supabase email confirmation or password-recovery redirect tokens.
- * Clears tokens from the URL bar immediately after consuming them.
+ * Check URL query params for a Better Auth password-reset token (?token=...)
+ * and immediately scrub it from browser history.
  */
-async function consumeRedirectHash() {
-  const hash = window.location.hash || '';
-  if (!hash.includes('access_token=')) return { recovery: false };
-
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  const accessToken = params.get('access_token');
-  const refreshToken = params.get('refresh_token') || '';
-  const expiresIn = Number(params.get('expires_in')) || 3600;
-  const type = params.get('type') || '';
-
-  // Scrub tokens from browser URL/history immediately
-  history.replaceState(null, '', `${window.location.pathname}#home`);
-
-  if (!accessToken || !isAuthConfigured()) return { recovery: false };
-
-  try {
-    const user = await authRequest('/auth/v1/user', {
-      method: 'GET',
-      accessToken
-    });
-    setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-      expires_in: expiresIn,
-      user
-    });
-    await fetchProfile();
-    return { recovery: type === 'recovery' };
-  } catch {
-    return { recovery: false };
-  }
+function consumeResetTokenFromUrl() {
+  const params = new URLSearchParams(window.location.search || '');
+  const token = params.get('token');
+  if (!token) return false;
+  pendingResetToken = token;
+  const cleanHash = window.location.hash || '#home';
+  history.replaceState(null, '', `${window.location.pathname}${cleanHash}`);
+  return true;
 }
 
 export async function initAuth() {
+  const hasResetToken = consumeResetTokenFromUrl();
   if (!isAuthConfigured()) {
     notifyListeners();
-    return { recovery: false };
+    return { recovery: hasResetToken };
   }
 
-  const redirectResult = await consumeRedirectHash();
-  if (currentSession) {
-    return redirectResult;
-  }
-
-  const stored = readStoredSession();
-  if (!stored) {
+  const jwt = await refreshSessionAndJwt();
+  if (currentUser && jwt) {
+    await fetchProfile();
+  } else if (!currentUser) {
     notifyListeners();
-    return { recovery: false };
   }
-
-  currentSession = stored;
-  const token = await getValidAccessToken();
-  if (!token) {
-    setSession(null);
-    return { recovery: false };
-  }
-
-  try {
-    const user = await authRequest('/auth/v1/user', {
-      method: 'GET',
-      accessToken: token
-    });
-    if (user?.id) {
-      currentSession = { ...currentSession, user };
-      writeStoredSession(currentSession);
-      notifyListeners();
-      await fetchProfile();
-    } else {
-      setSession(null);
-    }
-  } catch {
-    const refreshed = await refreshSession();
-    if (refreshed) {
-      await fetchProfile();
-    } else {
-      setSession(null);
-    }
-  }
-
-  return { recovery: false };
+  return { recovery: hasResetToken };
 }
 
 export async function signUp({ email, password, displayName = '' }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const cleanName = String(displayName || '').trim().slice(0, 80);
+  const cleanName = String(displayName || '').trim().slice(0, 80) || cleanEmail.split('@')[0];
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Enter a valid email address.');
   }
   if (!password || password.length < 8) {
     throw new Error('Password must be at least 8 characters.');
   }
+  if (password.length > 128) {
+    throw new Error('Password must be 128 characters or fewer.');
+  }
 
-  const data = await authRequest('/auth/v1/signup', {
+  const { data, headerJwt } = await authFetch('/sign-up/email', {
     method: 'POST',
     body: {
       email: cleanEmail,
       password,
-      data: { display_name: cleanName }
+      name: cleanName
     }
   });
 
-  if (data?.access_token && data?.user) {
-    setSession(data);
-    await fetchProfile();
-    return { needsConfirmation: false, user: data.user };
+  if (data?.user) {
+    setAuthSession(data.user, headerJwt);
+    const jwt = await getValidJwt(true);
+    if (jwt && currentUser) {
+      await fetchProfile();
+      return { needsConfirmation: false, user: currentUser };
+    }
+    return { needsConfirmation: true, user: normalizeUser(data.user) };
   }
-  return { needsConfirmation: true, user: data?.user || null };
+  return { needsConfirmation: true, user: null };
 }
 
 export async function signIn({ email, password }) {
@@ -321,25 +311,29 @@ export async function signIn({ email, password }) {
     throw new Error('Enter both your email and password.');
   }
 
-  const data = await authRequest('/auth/v1/token?grant_type=password', {
+  const { data, headerJwt } = await authFetch('/sign-in/email', {
     method: 'POST',
-    body: { email: cleanEmail, password }
+    body: {
+      email: cleanEmail,
+      password,
+      rememberMe: true
+    }
   });
 
-  if (!data?.access_token) {
-    throw new Error('Sign in failed. Please check your credentials.');
+  if (!data?.user) {
+    throw new Error('Sign in failed. Please check your email and password.');
   }
-  setSession(data);
+  setAuthSession(data.user, headerJwt);
+  await getValidJwt(true);
   await fetchProfile();
-  return currentSession.user;
+  return currentUser;
 }
 
 export async function signOut() {
-  const token = currentSession?.access_token;
-  setSession(null);
-  if (token && isAuthConfigured()) {
+  setAuthSession(null);
+  if (isAuthConfigured()) {
     try {
-      await authRequest('/auth/v1/logout', { method: 'POST', accessToken: token });
+      await authFetch('/sign-out', { method: 'POST', body: {} });
     } catch {
       // Local session is already cleared
     }
@@ -351,9 +345,10 @@ export async function sendPasswordReset(email) {
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Enter the email address for your account.');
   }
-  await authRequest('/auth/v1/recover', {
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  await authFetch('/request-password-reset', {
     method: 'POST',
-    body: { email: cleanEmail }
+    body: { email: cleanEmail, redirectTo }
   });
 }
 
@@ -361,20 +356,27 @@ export async function updatePassword(newPassword) {
   if (!newPassword || newPassword.length < 8) {
     throw new Error('New password must be at least 8 characters.');
   }
-  const token = await getValidAccessToken();
-  if (!token) throw new Error('Your reset link expired. Request a new password reset.');
-  await authRequest('/auth/v1/user', {
-    method: 'PUT',
-    accessToken: token,
-    body: { password: newPassword }
+  if (newPassword.length > 128) {
+    throw new Error('New password must be 128 characters or fewer.');
+  }
+  if (!pendingResetToken) {
+    throw new Error('Your password reset link expired. Request a new reset email.');
+  }
+  await authFetch('/reset-password', {
+    method: 'POST',
+    body: {
+      newPassword,
+      token: pendingResetToken
+    }
   });
+  pendingResetToken = null;
 }
 
 export async function markProfileOnboardingDone() {
-  if (!currentSession?.user?.id || !isAuthConfigured()) return;
+  if (!currentUser?.id || !isAuthConfigured()) return;
   try {
-    const uid = encodeURIComponent(currentSession.user.id);
-    await restRequest(`/rest/v1/profiles?id=eq.${uid}`, {
+    const uid = encodeURIComponent(currentUser.id);
+    await restRequest(`/profiles?id=eq.${uid}`, {
       method: 'PATCH',
       body: { onboarding_done: true }
     });
@@ -388,28 +390,28 @@ export async function markProfileOnboardingDone() {
 }
 
 /* ================================================================
- * CLOUD-SAVED GRAPHS (PERSISTENT PER-USER IN SUPABASE POSTGRES)
+ * CLOUD-SAVED GRAPHS (PERSISTENT PER-USER IN NEON POSTGRES)
  * ================================================================ */
 export async function listSavedGraphs() {
   const rows = await restRequest(
-    '/rest/v1/saved_graphs?select=id,title,sim_id,is_compare,payload,created_at,updated_at&order=updated_at.desc&limit=50'
+    '/saved_graphs?select=id,title,sim_id,is_compare,payload,created_at,updated_at&order=updated_at.desc&limit=50'
   );
   return Array.isArray(rows) ? rows : [];
 }
 
 export async function saveGraph({ title, simId, isCompare = false, payload = {} }) {
-  if (!currentSession?.user?.id) {
+  if (!currentUser?.id) {
     throw new Error('Sign in to save graphs to your account.');
   }
   const cleanTitle = String(title || '').trim().slice(0, 120);
   if (!cleanTitle) {
     throw new Error('Enter a title for this saved graph.');
   }
-  const rows = await restRequest('/rest/v1/saved_graphs', {
+  const rows = await restRequest('/saved_graphs', {
     method: 'POST',
     prefer: 'return=representation',
     body: {
-      user_id: currentSession.user.id,
+      user_id: currentUser.id,
       title: cleanTitle,
       sim_id: String(simId || 'supply_demand').slice(0, 40),
       is_compare: Boolean(isCompare),
@@ -422,7 +424,7 @@ export async function saveGraph({ title, simId, isCompare = false, payload = {} 
 export async function deleteSavedGraph(graphId) {
   const id = encodeURIComponent(String(graphId || ''));
   if (!id) throw new Error('Invalid graph ID.');
-  await restRequest(`/rest/v1/saved_graphs?id=eq.${id}`, {
+  await restRequest(`/saved_graphs?id=eq.${id}`, {
     method: 'DELETE'
   });
 }

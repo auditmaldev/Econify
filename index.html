@@ -43,6 +43,10 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             Simulate
           </button>
+          <button id="mode-practice" class="seg-btn" role="tab" aria-selected="false" title="AP Exam curve-shifting practice for every unit">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            Practice
+          </button>
           <button id="mode-annotate" class="seg-btn hidden" role="tab" aria-selected="false" title="Draw freehand over the active graph">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
             Annotate
@@ -152,6 +156,10 @@
               <input id="home-search-input" type="search" placeholder="Search any model, graph, or topic (Supply &amp; Demand, AD-AS, CFM, Phillips, Nash)..." autocomplete="off" />
               <button id="home-search-kbd" class="home-kbd-btn" type="button" title="Open Quick Command Palette (⌘K)">⌘K</button>
             </div>
+            <a href="#practice/micro-u2" id="home-practice-btn" class="hero-practice-btn" title="AP Exam interactive curve-shifting practice for all 12 units">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>AP Practice</span>
+            </a>
             <a href="#whiteboard" id="home-whiteboard-btn" class="hero-wb-btn" title="Open standalone teaching whiteboard">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
               <span>Whiteboard</span>
@@ -267,6 +275,28 @@
           </div>
         </div>
 
+        <!-- Native AP Exam Practice Bar (docked cleanly above graph in Practice mode) -->
+        <section id="practice-bar" class="practice-bar hidden" aria-label="AP Exam Practice Problem">
+          <div class="practice-bar-top">
+            <div class="practice-meta">
+              <span id="practice-unit-badge" class="practice-tag is-unit">AP Micro · Unit 2</span>
+              <span id="practice-topic-tag" class="practice-tag">Topic 2.6</span>
+              <span id="practice-diff-tag" class="practice-tag is-diff">FRQ</span>
+              <span id="practice-progress-label" class="practice-progress-label">0 / 3</span>
+            </div>
+            <div id="practice-pips" class="practice-pips" role="tablist" aria-label="Unit problems"></div>
+            <div class="practice-actions">
+              <button type="button" id="btn-practice-hint" class="mini-btn" aria-expanded="false">Hint</button>
+              <button type="button" id="btn-practice-reset" class="mini-btn">Reset</button>
+              <button type="button" id="btn-practice-check" class="primary-btn practice-check-btn">Check Answer</button>
+              <button type="button" id="btn-practice-next" class="mini-btn">Next →</button>
+            </div>
+          </div>
+          <p id="practice-prompt" class="practice-prompt"></p>
+          <div id="practice-hint-box" class="practice-hint-box hidden"></div>
+          <div id="practice-feedback" class="practice-feedback hidden" role="status" aria-live="polite"></div>
+        </section>
+
         <!-- Floating Whiteboard Toolbar (shown in Annotate or Whiteboard mode) -->
         <div id="wb-toolbar" class="wb-toolbar hidden" role="toolbar" aria-label="Whiteboard Drawing Tools">
           <div class="wb-group">
@@ -342,7 +372,7 @@
 
       <!-- Right Panel: Compact Dropdown Scenarios, Controls & Collapsible Notes -->
       <aside id="controls-panel" class="controls-panel" aria-label="Simulator Controls">
-        <div class="panel-section">
+        <div id="preset-section" class="panel-section">
           <label class="panel-heading" for="preset-select">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             AP Exam Scenarios
@@ -372,7 +402,7 @@
           <div id="axis-scale-controls" class="axis-scale-controls"></div>
         </details>
 
-        <details class="panel-accordion" open>
+        <details id="notes-accordion" class="panel-accordion" open>
           <summary class="panel-heading">
             <span class="heading-with-icon">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
@@ -517,7 +547,7 @@
         </div>
 
         <div id="auth-setup-banner" class="auth-alert is-info hidden">
-          <strong>One-time setup needed:</strong> Add your Supabase Project URL and Anon Key to <code>js/authConfig.js</code> and run <code>supabase/schema.sql</code> to activate persistent accounts.
+          <strong>One-time setup needed:</strong> Add your Neon Auth URL and Neon Data API URL to <code>js/authConfig.js</code> and run <code>neon/schema.sql</code> to activate persistent accounts.
         </div>
 
         <div id="auth-tabs" class="auth-tabs" role="tablist" aria-label="Account Mode">
