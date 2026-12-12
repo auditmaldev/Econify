@@ -1513,7 +1513,7 @@ btnExitPresent.addEventListener('click', () => {
 // Theme Toggle (Light / Dark, plus Pro-exclusive Gold & Black)
 const THEME_STORAGE_KEY = 'econify_theme_v1';
 
-function applyTheme(theme, { persist = true } = {}) {
+function applyTheme(theme, { persist = true, checkTour = true } = {}) {
   let next = theme === 'dark' || theme === 'gold' ? theme : 'light';
   if (next === 'gold' && !isProUser()) next = 'dark';
   document.documentElement.setAttribute('data-theme', next);
@@ -1531,7 +1531,7 @@ function applyTheme(theme, { persist = true } = {}) {
   if (persist) writeStorage(THEME_STORAGE_KEY, next);
   if (Object.keys(state.simState).length) renderActiveSim();
   whiteboard.render();
-  checkInteractiveTourProgress();
+  if (checkTour) checkInteractiveTourProgress();
 }
 
 document.getElementById('btn-theme')?.addEventListener('click', () => {
@@ -1554,11 +1554,6 @@ document.getElementById('btn-theme-gold')?.addEventListener('click', () => {
 
 document.getElementById('btn-header-pro')?.addEventListener('click', () => openPlansModal());
 document.getElementById('brand-pro-badge')?.addEventListener('click', () => openProWelcomeModal());
-
-const initialSavedTheme = readStorage(THEME_STORAGE_KEY);
-if (initialSavedTheme === 'dark' || initialSavedTheme === 'light') {
-  applyTheme(initialSavedTheme, { persist: false });
-}
 
 // Whiteboard Toolbar Wiring
 document.querySelectorAll('.wb-tool').forEach((btn) => {
@@ -4448,6 +4443,11 @@ document.getElementById('btn-close-pro-study')?.addEventListener('click', update
 document.getElementById('pro-study-modal')?.addEventListener('click', (e) => {
   if (e.target === e.currentTarget) updateDockFlashcardCount();
 });
+
+const initialSavedTheme = readStorage(THEME_STORAGE_KEY);
+if (initialSavedTheme === 'dark' || initialSavedTheme === 'light') {
+  applyTheme(initialSavedTheme, { persist: false, checkTour: false });
+}
 
 updateDockFlashcardCount();
 initHomeGridTrail();
