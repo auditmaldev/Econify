@@ -2887,10 +2887,10 @@ const PRO_TOUR_STEPS = [
   {
     badge: 'Pro Step 1 of 4 · Study Hub Dock',
     title: 'Pop Out the Study Hub Dock',
-    desc: 'Hover over the gold STUDY HUB bar on the left of your dashboard to peek, then click it to slide open your full Study Hub tile array.',
+    desc: 'Hover over the gold STUDY HUB bar on the far right of your dashboard to peek, then click it to slide open your full Study Hub tile array.',
     actionLabel: 'Next →',
     spotlightSelector: '#btn-study-dock-rail',
-    taskText: 'Click the STUDY HUB rail on the left',
+    taskText: 'Click the STUDY HUB rail on the far right',
     doneText: 'Study Hub tile array expanded!',
     onEnter: () => {
       proStudy.closeStudyHub();
