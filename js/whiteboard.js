@@ -546,7 +546,7 @@ export class WhiteboardEngine {
   /**
    * Export composite PNG (single or side-by-side SVGs, HTML sims + annotations, or standalone whiteboard)
    */
-  async exportPNG(simContainer, filename = 'econify-graph.png') {
+  async exportPNG(simContainer, filename = 'econify-graph.png', { transparent = false } = {}) {
     const rect = this.canvas.parentElement.getBoundingClientRect();
     const out = document.createElement('canvas');
     const scale = 2;
@@ -556,8 +556,10 @@ export class WhiteboardEngine {
     octx.scale(scale, scale);
 
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    octx.fillStyle = dark ? '#0f172a' : '#ffffff';
-    octx.fillRect(0, 0, rect.width, rect.height);
+    if (!transparent) {
+      octx.fillStyle = dark ? '#0f172a' : '#ffffff';
+      octx.fillRect(0, 0, rect.width, rect.height);
+    }
 
     if (this.mode !== 'whiteboard') {
       const svgs = Array.from(simContainer.querySelectorAll('svg')).filter(
@@ -609,6 +611,56 @@ export class WhiteboardEngine {
     link.download = filename;
     link.href = out.toDataURL('image/png');
     link.click();
+  }
+
+  /**
+   * Export high-resolution vector SVG of the active simulator graph (Econify Pro)
+   */
+  exportSVG(simContainer, filename = 'econify-graph.svg') {
+    const svgs = Array.from(simContainer.querySelectorAll('svg')).filter(
+      (el) => !el.closest('.compare-pane-bar')
+    );
+    if (!svgs.length) return false;
+
+    const serializeSvg = (svg) => {
+      const clone = svg.cloneNode(true);
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      return new XMLSerializer().serializeToString(clone);
+    };
+
+    let outputSvg = '';
+    if (svgs.length === 1) {
+      outputSvg = serializeSvg(svgs[0]);
+    } else {
+      const gap = 24;
+      const parts = svgs.map((svg) => {
+        const vb = (svg.getAttribute('viewBox') || '0 0 700 460').split(/\s+/).map(Number);
+        const w = vb[2] || 700;
+        const h = vb[3] || 460;
+        const clone = svg.cloneNode(true);
+        clone.removeAttribute('width');
+        clone.removeAttribute('height');
+        return { w, h, inner: clone.innerHTML, vb: `${vb[0] || 0} ${vb[1] || 0} ${w} ${h}` };
+      });
+      const totalW = parts.reduce((acc, p) => acc + p.w, 0) + gap * (parts.length - 1);
+      const maxH = Math.max(...parts.map((p) => p.h));
+      let offsetX = 0;
+      const nested = parts.map((p) => {
+        const chunk = `<svg x="${offsetX}" y="0" width="${p.w}" height="${p.h}" viewBox="${p.vb}">${p.inner}</svg>`;
+        offsetX += p.w + gap;
+        return chunk;
+      }).join('');
+      outputSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${maxH}" width="${totalW}" height="${maxH}">${nested}</svg>`;
+    }
+
+    const blob = new Blob([outputSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
   }
 
   /**

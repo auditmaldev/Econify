@@ -150,6 +150,75 @@ create policy "practice_progress_delete_own"
   to authenticated
   using (auth.user_id() = user_id);
 
+-- 4. Stripe Billing Columns & Free Plan Saved-Graph Cap (3 on Free, Unlimited on Pro)
+alter table public.profiles add column if not exists stripe_customer_id text;
+alter table public.profiles add column if not exists stripe_subscription_id text;
+
+create index if not exists idx_profiles_stripe_customer
+  on public.profiles (stripe_customer_id)
+  where stripe_customer_id is not null;
+
+-- Update profile column protection to also lock Stripe billing columns from client edits
+create or replace function public.protect_profile_columns()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if current_user = 'authenticated' then
+    if tg_op = 'INSERT' then
+      new.plan := 'free';
+      new.stripe_customer_id := null;
+      new.stripe_subscription_id := null;
+      new.created_at := now();
+    elsif tg_op = 'UPDATE' then
+      if new.plan is distinct from old.plan then
+        raise exception 'Plan changes must be processed by billing.';
+      end if;
+      if new.stripe_customer_id is distinct from old.stripe_customer_id
+         or new.stripe_subscription_id is distinct from old.stripe_subscription_id then
+        raise exception 'Billing fields are managed by Stripe.';
+      end if;
+      if new.email is distinct from old.email then
+        new.email := old.email;
+      end if;
+      new.created_at := old.created_at;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- Enforce 3-graph cap for Free accounts (Pro accounts get unlimited saved graphs)
+create or replace function public.enforce_free_saved_graph_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  user_plan text;
+  saved_count int;
+begin
+  select plan into user_plan from public.profiles where id = new.user_id;
+  if coalesce(user_plan, 'free') <> 'pro' then
+    select count(*) into saved_count from public.saved_graphs where user_id = new.user_id;
+    if saved_count >= 3 then
+      raise exception 'Free accounts can save up to 3 graphs. Upgrade to Econify Pro for unlimited cloud saves.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_free_saved_graph_limit on public.saved_graphs;
+create trigger trg_enforce_free_saved_graph_limit
+  before insert on public.saved_graphs
+  for each row
+  execute function public.enforce_free_saved_graph_limit();
+
 -- Ensure the Data API authenticated role can use all tables
 grant usage on schema public to authenticated;
 grant select, insert, update on public.profiles to authenticated;

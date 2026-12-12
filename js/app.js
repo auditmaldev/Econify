@@ -8,6 +8,7 @@ import {
   initAuth,
   onAuthChange,
   getAuthState,
+  fetchProfile,
   signIn,
   signUp,
   signOut,
@@ -22,6 +23,12 @@ import {
   listPracticeProgress,
   savePracticeProgress
 } from './auth.js';
+import {
+  FREE_SAVED_GRAPH_LIMIT,
+  isBillingConfigured,
+  getStripeCheckoutUrl,
+  getStripePortalUrl
+} from './billingConfig.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
 
@@ -1240,7 +1247,19 @@ function setWorkspaceMode(mode) {
 /* ================================================================
  * CUSTOM LABEL EDITOR MODAL
  * ================================================================ */
+function isProUser() {
+  return getAuthState().profile?.plan === 'pro';
+}
+
+function requireProFeature(featureName) {
+  if (isProUser()) return true;
+  showToast(`${featureName} is included in Econify Pro.`);
+  openPlansModal();
+  return false;
+}
+
 function openLabelModal() {
+  if (!requireProFeature('Custom Graph Labels')) return;
   ensureSimInitialized();
   if (!elHomeView.classList.contains('hidden')) showWorkspace();
   const pane = getFocusedPane();
@@ -1265,17 +1284,45 @@ function closeLabelModal() {
   elLabelModal.classList.add('hidden');
 }
 
+function getExportBaseFilename() {
+  return state.mode === 'whiteboard'
+    ? 'econify-whiteboard'
+    : state.compareMode && state.paneB
+      ? `econify-${state.simId}-vs-${state.paneB.simId}`
+      : `ap-${state.courseId}-${state.topicCode}-${state.simId}`;
+}
+
 function downloadCurrentPNG() {
   if (!elHomeView.classList.contains('hidden')) {
     ensureSimInitialized();
     showWorkspace();
   }
-  const filename = state.mode === 'whiteboard'
-    ? 'econify-whiteboard.png'
-    : state.compareMode && state.paneB
-      ? `econify-${state.simId}-vs-${state.paneB.simId}.png`
-      : `ap-${state.courseId}-${state.topicCode}-${state.simId}.png`;
-  whiteboard.exportPNG(elSimContainer, filename);
+  whiteboard.exportPNG(elSimContainer, `${getExportBaseFilename()}.png`);
+}
+
+function downloadCurrentTransparentPNG() {
+  if (!requireProFeature('Transparent PNG Export')) return;
+  if (!elHomeView.classList.contains('hidden')) {
+    ensureSimInitialized();
+    showWorkspace();
+  }
+  whiteboard.exportPNG(elSimContainer, `${getExportBaseFilename()}-transparent.png`, { transparent: true });
+}
+
+function downloadCurrentSVG() {
+  if (!requireProFeature('High-Res SVG Export')) return;
+  if (!elHomeView.classList.contains('hidden')) {
+    ensureSimInitialized();
+    showWorkspace();
+  }
+  if (state.mode === 'whiteboard') {
+    showToast('Switch to a simulator graph to export vector SVG.');
+    return;
+  }
+  const ok = whiteboard.exportSVG(elSimContainer, `${getExportBaseFilename()}.svg`);
+  if (!ok) {
+    showToast('This table model exports as PNG—use Transparent PNG instead.');
+  }
 }
 
 /* ================================================================
@@ -1434,12 +1481,15 @@ document.getElementById('btn-apply-labels').addEventListener('click', () => {
   renderActiveSim();
 });
 
-// Export PNG (Optional Tools dropdown alias)
+// Export PNG, High-Res SVG & Transparent PNG
 document.getElementById('btn-export-png')?.addEventListener('click', downloadCurrentPNG);
+document.getElementById('btn-export-svg')?.addEventListener('click', downloadCurrentSVG);
+document.getElementById('btn-export-transparent-png')?.addEventListener('click', downloadCurrentTransparentPNG);
 
-// Presentation Mode
+// Presentation Mode (Econify Pro)
 const btnExitPresent = document.getElementById('btn-exit-present');
 document.getElementById('btn-present').addEventListener('click', () => {
+  if (!requireProFeature('Presentation Mode')) return;
   document.body.classList.add('presentation-mode');
   btnExitPresent.classList.remove('hidden');
   setTimeout(() => whiteboard.resize(), 80);
@@ -2885,10 +2935,81 @@ function checkInteractiveTourProgress() {
   }, 850);
 }
 
+let selectedBillingInterval = 'monthly'; // 'monthly' | 'yearly'
+let openCheckoutAfterAuth = false;
+
+function updateProPlanCardUI() {
+  const priceEl = document.getElementById('pro-plan-price');
+  const ctaBtn = document.getElementById('btn-choose-pro');
+  const statusPill = document.getElementById('pro-plan-status-pill');
+  const isPro = isProUser();
+
+  document.querySelectorAll('.billing-opt').forEach((btn) => {
+    const active = btn.dataset.billingInterval === selectedBillingInterval;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  if (priceEl) {
+    priceEl.innerHTML = selectedBillingInterval === 'yearly'
+      ? 'CA$45 <small>/ year</small>'
+      : 'CA$4.99 <small>/ month</small>';
+  }
+  if (statusPill) {
+    statusPill.textContent = isPro ? 'Active Plan' : 'Save 25% Yearly';
+  }
+  if (ctaBtn) {
+    if (isPro) {
+      ctaBtn.textContent = getStripePortalUrl(getAuthState().user) ? 'Manage Pro Billing' : 'You’re on Econify Pro ✓';
+    } else {
+      ctaBtn.textContent = selectedBillingInterval === 'yearly'
+        ? 'Upgrade to Pro — CA$45/yr'
+        : 'Upgrade to Pro — CA$4.99/mo';
+    }
+  }
+}
+
+function launchProCheckout() {
+  const auth = getAuthState();
+  if (isProUser()) {
+    const portalUrl = getStripePortalUrl(auth.user);
+    if (portalUrl) {
+      window.open(portalUrl, '_blank', 'noopener');
+    } else {
+      showToast('Your Econify Pro plan is active!');
+    }
+    closePlansModal(true);
+    return;
+  }
+
+  if (!auth.signedIn) {
+    openCheckoutAfterAuth = true;
+    closePlansModal(false);
+    openAuthModal('signup');
+    showToast('Create or sign in to your Econify account to upgrade to Pro.');
+    return;
+  }
+
+  if (!isBillingConfigured()) {
+    if (elOnbProNotice) elOnbProNotice.classList.remove('hidden');
+    return;
+  }
+
+  const checkoutUrl = getStripeCheckoutUrl(selectedBillingInterval, auth.user);
+  if (!checkoutUrl) {
+    if (elOnbProNotice) elOnbProNotice.classList.remove('hidden');
+    return;
+  }
+
+  closePlansModal(true);
+  window.location.href = checkoutUrl;
+}
+
 function openPlansModal() {
   dismissInteractiveTour(false);
   if (!elOnboardingModal) return;
   if (elOnbProNotice) elOnbProNotice.classList.add('hidden');
+  updateProPlanCardUI();
   elOnboardingModal.classList.remove('hidden');
 }
 
@@ -2899,6 +3020,13 @@ function closePlansModal(markSeen = true) {
   }
   if (elOnboardingModal) elOnboardingModal.classList.add('hidden');
 }
+
+document.querySelectorAll('.billing-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedBillingInterval = btn.dataset.billingInterval === 'yearly' ? 'yearly' : 'monthly';
+    updateProPlanCardUI();
+  });
+});
 
 btnTourAction?.addEventListener('click', () => {
   if (tourStepIndex < 0) return;
@@ -2926,9 +3054,9 @@ document.getElementById('btn-choose-free')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-choose-pro')?.addEventListener('click', () => {
-  writeStorage(PLAN_STORAGE_KEY, 'pro_preview');
+  writeStorage(PLAN_STORAGE_KEY, 'pro');
   writeStorage(ONB_STORAGE_KEY, '1');
-  if (elOnbProNotice) elOnbProNotice.classList.remove('hidden');
+  launchProCheckout();
 });
 
 document.getElementById('btn-pro-continue-free')?.addEventListener('click', () => {
@@ -3082,10 +3210,19 @@ function closeAuthModal() {
 
 function renderAccountUI(authState) {
   const signedIn = Boolean(authState?.signedIn);
+  const plan = signedIn && authState.profile?.plan === 'pro' ? 'pro' : 'free';
+  document.body.classList.toggle('is-pro-user', plan === 'pro');
+
   if (btnOpenAuth) btnOpenAuth.classList.toggle('hidden', signedIn);
   if (elAccountDropdown) elAccountDropdown.classList.toggle('hidden', !signedIn);
+  const btnBilling = document.getElementById('btn-account-billing');
+  if (btnBilling) {
+    btnBilling.classList.toggle('hidden', !(plan === 'pro' && getStripePortalUrl(authState?.user)));
+  }
+
   if (!signedIn) {
     closeAccountMenu();
+    updateProPlanCardUI();
     return;
   }
 
@@ -3093,7 +3230,6 @@ function renderAccountUI(authState) {
   const metaName = authState.user?.user_metadata?.display_name || '';
   const displayName = (authState.profile?.display_name || metaName || email.split('@')[0] || 'Account').trim();
   const initial = (displayName[0] || 'E').toUpperCase();
-  const plan = authState.profile?.plan === 'pro' ? 'pro' : 'free';
 
   if (elAccountAvatar) elAccountAvatar.textContent = initial;
   if (elAccountLabel) elAccountLabel.textContent = displayName;
@@ -3103,6 +3239,7 @@ function renderAccountUI(authState) {
     elAccountPlanBadge.textContent = plan === 'pro' ? 'Econify Pro' : 'Free Plan';
     elAccountPlanBadge.classList.toggle('is-pro', plan === 'pro');
   }
+  updateProPlanCardUI();
 }
 
 function getDefaultSaveTitle() {
@@ -3149,9 +3286,23 @@ function loadSavedGraphRecord(record) {
   showToast(`Loaded "${record.title}"`);
 }
 
+function updateSavedGraphsQuotaUI() {
+  const quotaEl = document.getElementById('saved-graphs-quota');
+  if (!quotaEl) return;
+  if (isProUser()) {
+    quotaEl.textContent = `${cachedSavedGraphs.length} saved · Pro Unlimited`;
+    quotaEl.className = 'saved-quota-badge is-pro';
+  } else {
+    const count = cachedSavedGraphs.length;
+    quotaEl.textContent = `${count} / ${FREE_SAVED_GRAPH_LIMIT} Free`;
+    quotaEl.className = `saved-quota-badge${count >= FREE_SAVED_GRAPH_LIMIT ? ' is-full' : ''}`;
+  }
+}
+
 function renderSavedGraphsList(rows) {
   if (!elSavedGraphsList) return;
   cachedSavedGraphs = Array.isArray(rows) ? rows : [];
+  updateSavedGraphsQuotaUI();
   if (!cachedSavedGraphs.length) {
     elSavedGraphsList.innerHTML = '<div class="cmd-empty">No saved graphs yet. Save your current simulator above to access it anytime.</div>';
     return;
@@ -3264,6 +3415,10 @@ document.addEventListener('click', (e) => {
 
 document.getElementById('btn-account-saved')?.addEventListener('click', () => openSavedGraphsModal(false));
 document.getElementById('btn-account-plans')?.addEventListener('click', () => openPlansModal());
+document.getElementById('btn-account-billing')?.addEventListener('click', () => {
+  const url = getStripePortalUrl(getAuthState().user);
+  if (url) window.open(url, '_blank', 'noopener');
+});
 document.getElementById('btn-sign-out')?.addEventListener('click', async () => {
   await signOut();
   showToast('Signed out.');
@@ -3325,9 +3480,12 @@ elAuthForm?.addEventListener('submit', async (e) => {
         throw err;
       }
       const shouldOpenSaved = openSavedAfterAuth;
+      const shouldCheckout = openCheckoutAfterAuth;
+      openCheckoutAfterAuth = false;
       closeAuthModal();
       showToast('Signed in to Econify!');
-      if (shouldOpenSaved) openSavedGraphsModal(false);
+      if (shouldCheckout) launchProCheckout();
+      else if (shouldOpenSaved) openSavedGraphsModal(false);
     } else if (authMode === 'signup') {
       const pw = elAuthPassword.value;
       const res = await signUp({
@@ -3342,9 +3500,12 @@ elAuthForm?.addEventListener('submit', async (e) => {
       } else {
         pendingVerifyPassword = '';
         const shouldOpenSaved = openSavedAfterAuth;
+        const shouldCheckout = openCheckoutAfterAuth;
+        openCheckoutAfterAuth = false;
         closeAuthModal();
         showToast('Welcome to Econify!');
-        if (shouldOpenSaved) openSavedGraphsModal(false);
+        if (shouldCheckout) launchProCheckout();
+        else if (shouldOpenSaved) openSavedGraphsModal(false);
       }
     } else if (authMode === 'verify') {
       const res = await verifyEmailCode({ email: elAuthEmail.value, otp: elAuthOtp?.value || '' });
@@ -3353,9 +3514,12 @@ elAuthForm?.addEventListener('submit', async (e) => {
       }
       pendingVerifyPassword = '';
       const shouldOpenSaved = openSavedAfterAuth;
+      const shouldCheckout = openCheckoutAfterAuth;
+      openCheckoutAfterAuth = false;
       closeAuthModal();
       showToast('Email verified — welcome to Econify!');
-      if (shouldOpenSaved) openSavedGraphsModal(false);
+      if (shouldCheckout) launchProCheckout();
+      else if (shouldOpenSaved) openSavedGraphsModal(false);
     } else if (authMode === 'forgot') {
       await sendPasswordReset(elAuthEmail.value);
       setAuthAlerts({ success: 'Password reset link sent! Check your email inbox.' });
@@ -3379,6 +3543,12 @@ elSavedGraphsModal?.addEventListener('click', (e) => {
 elSaveGraphForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (elSavedGraphsStatus) elSavedGraphsStatus.classList.add('hidden');
+  if (!isProUser() && cachedSavedGraphs.length >= FREE_SAVED_GRAPH_LIMIT) {
+    closeSavedGraphsModal();
+    showToast(`Free accounts include ${FREE_SAVED_GRAPH_LIMIT} saved graphs. Upgrade to Pro for unlimited saves.`);
+    openPlansModal();
+    return;
+  }
   if (btnSaveGraphSubmit) btnSaveGraphSubmit.disabled = true;
   try {
     const payload = serializePaneDiff(state);
@@ -3412,10 +3582,30 @@ window.addEventListener('resize', () => whiteboard.resize());
 
 initHomeGridTrail();
 
-// Restore persistent session (and scrub any Supabase redirect tokens before routing)
-initAuth().then(({ recovery }) => {
+// Check if returning from a completed Stripe Checkout (?upgraded=1)
+const returningFromUpgrade = new URLSearchParams(window.location.search || '').get('upgraded') === '1';
+if (returningFromUpgrade) {
+  const cleanHash = window.location.hash || '#home';
+  history.replaceState(null, '', `${window.location.pathname}${cleanHash}`);
+}
+
+// Restore persistent session (and handle Stripe upgrade confirmation or password reset)
+initAuth().then(async ({ recovery }) => {
   if (recovery) {
     openAuthModal('recovery');
+    return;
+  }
+  if (returningFromUpgrade && getAuthState().signedIn) {
+    await fetchProfile();
+    if (isProUser()) {
+      showToast('Welcome to Econify Pro! All Pro features are unlocked.');
+    } else {
+      showToast('Payment received! Activating your Econify Pro account...');
+      setTimeout(async () => {
+        await fetchProfile();
+        if (isProUser()) showToast('Econify Pro is now active!');
+      }, 3000);
+    }
   }
 });
 

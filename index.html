@@ -69,6 +69,17 @@
             <button id="btn-edit-labels" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               <span>Edit Graph Labels</span>
+              <span class="pro-lock-badge">PRO</span>
+            </button>
+            <button id="btn-export-svg" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export High-Res SVG</span>
+              <span class="pro-lock-badge">PRO</span>
+            </button>
+            <button id="btn-export-transparent-png" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Export Transparent PNG</span>
+              <span class="pro-lock-badge">PRO</span>
             </button>
             <button id="btn-save-graph" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
@@ -85,6 +96,7 @@
             <button id="btn-present" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
               <span>Presentation Mode</span>
+              <span class="pro-lock-badge">PRO</span>
             </button>
             <div class="dropdown-divider"></div>
             <button id="btn-reset-sim" class="dropdown-item dropdown-danger" role="menuitem">
@@ -119,6 +131,10 @@
             <button id="btn-account-plans" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               <span>Plan &amp; Upgrade</span>
+            </button>
+            <button id="btn-account-billing" class="dropdown-item hidden" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+              <span>Manage Billing</span>
             </button>
             <div class="dropdown-divider"></div>
             <button id="btn-sign-out" class="dropdown-item dropdown-danger" role="menuitem">
@@ -497,7 +513,7 @@
         <div id="onb-plan-stage" class="onb-stage">
           <div class="onb-plan-header">
             <h2 id="plan-modal-title" class="onb-title">Choose Your Econify Plan</h2>
-            <p class="onb-desc">Start graphing immediately for free, or preview what’s coming in Econify Pro. Accounts &amp; billing are launching soon.</p>
+            <p class="onb-desc">All 26 AP Micro &amp; Macro simulators and AP Practice Mode are free. Upgrade to Econify Pro for unlimited cloud saves, vector exports, custom labels, and Presentation Mode.</p>
           </div>
           <div class="plan-grid">
             <div class="plan-card">
@@ -507,32 +523,37 @@
               </div>
               <p class="plan-tagline">Everything you need for AP Micro &amp; Macro class and exam prep.</p>
               <ul class="plan-features">
-                <li>All 26 AP Micro &amp; Macro simulators</li>
+                <li>All 26 AP Micro &amp; Macro simulators + AP Practice Mode</li>
                 <li>Draggable curves, axis scaling &amp; smart-board pen</li>
-                <li>Side-by-Side Compare &amp; PNG exports</li>
-                <li>Stateful share links &amp; live whiteboard</li>
+                <li>Side-by-Side Compare &amp; standard PNG exports</li>
+                <li>Up to 3 cloud-saved graphs &amp; synced practice progress</li>
               </ul>
               <button type="button" id="btn-choose-free" class="primary-btn plan-cta">Continue with Free</button>
             </div>
 
             <div class="plan-card is-pro">
               <div class="plan-head">
-                <span class="plan-name">Econify Pro <span class="plan-pill">Coming Soon</span></span>
-                <span class="plan-price">TBD <small>/ placeholder</small></span>
+                <span class="plan-name">Econify Pro <span id="pro-plan-status-pill" class="plan-pill">Save 25% Yearly</span></span>
+                <div class="billing-toggle" role="tablist" aria-label="Billing interval">
+                  <button type="button" class="billing-opt active" data-billing-interval="monthly" role="tab" aria-selected="true">Monthly</button>
+                  <button type="button" class="billing-opt" data-billing-interval="yearly" role="tab" aria-selected="false">Yearly · −25%</button>
+                </div>
+                <span id="pro-plan-price" class="plan-price">CA$4.99 <small>/ month</small></span>
               </div>
-              <p class="plan-tagline">Built for AP teachers, departments, and guided student practice.</p>
+              <p class="plan-tagline">Built for AP teachers, tutors, and power students who present &amp; publish graphs.</p>
               <ul class="plan-features">
-                <li>Everything in Free, always synced to your account</li>
-                <li>Cloud-saved lesson decks &amp; custom FRQ packs</li>
-                <li>Interactive student curve-shift checking</li>
-                <li>High-res SVG &amp; transparent slide exports</li>
+                <li><strong>Unlimited</strong> cloud-saved graphs (vs. 3 on Free)</li>
+                <li><strong>High-res SVG &amp; transparent PNG</strong> exports for slides &amp; exams</li>
+                <li><strong>Custom graph labels</strong> for tailored FRQs &amp; worksheets</li>
+                <li><strong>Presentation Mode</strong> for distraction-free classroom projection</li>
               </ul>
-              <button type="button" id="btn-choose-pro" class="plan-pro-btn plan-cta">Preview Pro Plan</button>
+              <button type="button" id="btn-choose-pro" class="plan-pro-btn plan-cta">Upgrade to Pro — CA$4.99/mo</button>
             </div>
           </div>
           <div id="onb-pro-notice" class="onb-pro-notice hidden">
-            <strong>Econify Pro accounts &amp; checkout aren’t live yet.</strong> Your interest is noted locally—you have full access to every simulator on the Free tier right now.
-            <button type="button" id="btn-pro-continue-free" class="mini-btn">Start Using Econify Free →</button>
+            <strong id="onb-pro-notice-title">Stripe checkout links not configured yet.</strong>
+            <span id="onb-pro-notice-text">Add your Stripe Payment Link URLs in <code>js/billingConfig.js</code> to activate live checkout.</span>
+            <button type="button" id="btn-pro-continue-free" class="mini-btn">Continue on Free →</button>
           </div>
         </div>
       </div>
@@ -597,7 +618,10 @@
           <h3 id="saved-graphs-title">My Saved Graphs</h3>
           <button id="btn-close-saved-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
         </div>
-        <p class="modal-desc">Graphs saved here are stored in your Econify account and stay available across devices and updates.</p>
+        <div class="saved-quota-row">
+          <p class="modal-desc">Graphs saved here are stored in your Econify account and stay available across devices.</p>
+          <span id="saved-graphs-quota" class="saved-quota-badge">0 / 3 Free</span>
+        </div>
 
         <form id="save-graph-form" class="save-graph-form">
           <input id="save-graph-title" type="text" maxlength="120" placeholder="Name current graph (e.g. Unit 3 AD-AS Inflationary Gap)..." />
