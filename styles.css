@@ -6062,3 +6062,441 @@ body.is-pro-user .pro-study-dock {
     padding: 10px 12px;
   }
 }
+
+/* ================================================================
+ * FULL-PAGE PRO STUDY HUB, SAVED HISTORY SIDEBARS & EXAM REVIEW
+ * ================================================================ */
+.pro-study-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.pro-study-expand-btn {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Full-viewport page mode (default for AI Econ Tutor & Timed AP Exam) */
+#pro-study-modal.is-fullpage {
+  padding: 0;
+  align-items: stretch;
+  justify-items: stretch;
+}
+
+#pro-study-modal.is-fullpage .pro-study-card {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+#pro-study-modal.is-fullpage .pro-study-header {
+  padding: 12px 22px;
+}
+
+#pro-study-modal.is-fullpage .study-tabs {
+  padding: 8px 22px;
+}
+
+.study-panel.is-split {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.study-split-layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+}
+
+/* Left History Sidebar (AI Tutor Chats + Timed AP Exams) */
+.study-history-sidebar {
+  width: 276px;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.study-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.study-history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.study-history-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+.study-history-item {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
+  border-radius: 9px;
+  padding: 2px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.study-history-item:hover {
+  border-color: var(--border);
+  background: var(--bg-hover);
+}
+
+.study-history-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.study-history-pick {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  padding: 7px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.study-history-item-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.study-history-item-meta {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.study-history-del {
+  width: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: opacity 0.14s, background 0.14s, color 0.14s;
+}
+
+.study-history-del:hover {
+  opacity: 1;
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .study-history-del:hover,
+[data-theme="gold"] .study-history-del:hover {
+  color: #fca5a5;
+}
+
+/* Right Main Workspace Pane inside Split Layout */
+.study-main-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 24px 18px;
+  gap: 12px;
+  overflow-y: auto;
+  background: var(--bg-app);
+}
+
+#pro-study-modal.is-fullpage [data-study-panel="tutor"] .study-main-pane > * {
+  width: 100%;
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#pro-study-modal.is-fullpage [data-study-panel="exam"] .exam-active-view {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+#pro-study-modal.is-fullpage [data-study-panel="exam"] .exam-results-view {
+  display: block;
+}
+
+#pro-study-modal.is-fullpage [data-study-panel="exam"] .exam-results-card {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.study-history-toggle,
+.exam-mobile-bar {
+  display: none;
+}
+
+/* Exam Question Navigator Strip */
+.exam-q-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.exam-q-pip {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.exam-q-pip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.exam-q-pip.is-right {
+  background: rgba(22, 163, 74, 0.15);
+  border-color: rgba(22, 163, 74, 0.45);
+  color: #15803d;
+}
+
+.exam-q-pip.is-wrong {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.4);
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .exam-q-pip.is-right,
+[data-theme="gold"] .exam-q-pip.is-right {
+  color: #86efac;
+}
+
+[data-theme="dark"] .exam-q-pip.is-wrong,
+[data-theme="gold"] .exam-q-pip.is-wrong {
+  color: #fca5a5;
+}
+
+.exam-q-pip.is-current {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+[data-theme="gold"] .exam-q-pip.is-current {
+  color: #110e06;
+}
+
+/* Saved Exam Question-by-Question Review List */
+.exam-results-view {
+  display: block;
+}
+
+.exam-results-card {
+  margin: 0 auto;
+  max-width: 780px;
+}
+
+.exam-review-heading {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+  margin: 6px 0 8px;
+}
+
+.exam-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--border-light);
+  padding-top: 10px;
+}
+
+.exam-review-item {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.exam-review-item.is-pass {
+  border-left-color: #16a34a;
+}
+
+.exam-review-item.is-fail {
+  border-left-color: #dc2626;
+}
+
+.exam-review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.exam-review-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.exam-review-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.exam-review-item.is-pass .exam-review-status {
+  color: #15803d;
+}
+
+.exam-review-item.is-fail .exam-review-status {
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .exam-review-item.is-pass .exam-review-status,
+[data-theme="gold"] .exam-review-item.is-pass .exam-review-status {
+  color: #86efac;
+}
+
+[data-theme="dark"] .exam-review-item.is-fail .exam-review-status,
+[data-theme="gold"] .exam-review-item.is-fail .exam-review-status {
+  color: #fca5a5;
+}
+
+.exam-review-q {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.exam-review-ans {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.exam-review-exp {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.exam-review-tutor-btn {
+  align-self: flex-start;
+}
+
+/* Flashcards Shuffle Toolbar */
+.cards-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Mobile History Sidebar Drawer (<= 860px) */
+@media (max-width: 860px) {
+  .study-history-toggle {
+    display: inline-flex;
+  }
+  .exam-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .study-history-sidebar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(290px, 84vw);
+    z-index: 25;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.32);
+  }
+  .study-history-sidebar.is-mobile-open {
+    transform: translateX(0);
+  }
+  .study-main-pane {
+    padding: 12px 14px 14px;
+  }
+}
+
+@media (max-width: 520px) {
+  .pro-study-expand-btn {
+    display: none;
+  }
+}

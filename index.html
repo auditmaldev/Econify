@@ -322,7 +322,7 @@
                   <span class="sdt-icon is-cards" aria-hidden="true">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
                   </span>
-                  <span id="dock-cards-mastery" class="sdt-badge">32 CARDS</span>
+                  <span id="dock-cards-mastery" class="sdt-badge">100 CARDS</span>
                 </div>
                 <div class="sdt-mid">
                   <div class="sdt-title">Concept Flashcards</div>
@@ -659,7 +659,7 @@
               <div class="plan-divider"></div>
               <ul class="plan-features">
                 <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>AI Econ Tutor Chatbot</strong> — live graph-aware AP quizzing &amp; FRQ grading</span></li>
-                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Pro Study Hub</strong> — 33 timed AP MCQs &amp; 32 interactive formula flashcards</span></li>
+                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Pro Study Hub</strong> — Full-page AI Tutor &amp; Timed Exams with history + 100 flashcards</span></li>
                 <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Unlimited</strong> cloud-saved graphs (vs. 3 on Free)</span></li>
                 <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>High-res SVG &amp; transparent PNG</strong> exports + <strong>custom graph labels</strong></span></li>
                 <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Presentation Mode</strong>, <strong>Gold &amp; Black theme</strong> &amp; gold Pro badge</span></li>
@@ -774,7 +774,7 @@
         <div class="pro-welcome-perks">
           <div class="pro-welcome-perk">
             <strong>AI Econ Tutor &amp; Study Hub</strong>
-            <span>Pop out the right Study Hub bar for live graph-aware AI quizzing, timed AP MCQs, and 32 formula flashcards.</span>
+            <span>Pop out the right Study Hub bar for full-page AI quizzing, timed AP exams with saved history, and 100 formula flashcards.</span>
           </div>
           <div class="pro-welcome-perk">
             <strong>Gold &amp; Black Theme + Badge</strong>
@@ -805,120 +805,157 @@
             <span class="pro-study-badge">PRO</span>
             <div>
               <h2 id="pro-study-title">Econify Pro Study Hub</h2>
-              <p class="pro-study-sub">AI Econ Tutor · Timed AP Exam · Concept Flashcards</p>
+              <p class="pro-study-sub">AI Econ Tutor · Timed AP Exam · 100 Concept Flashcards</p>
             </div>
           </div>
-          <button id="btn-close-pro-study" class="icon-btn" type="button" aria-label="Close Pro Study Hub">✕</button>
+          <div class="pro-study-header-actions">
+            <button id="btn-expand-pro-study" class="mini-btn pro-study-expand-btn" type="button" title="Toggle Full Page / Compact Modal">Full Page ⤢</button>
+            <button id="btn-close-pro-study" class="icon-btn" type="button" aria-label="Close Pro Study Hub">✕</button>
+          </div>
         </div>
 
         <div class="study-tabs" role="tablist" aria-label="Pro Study Tools">
           <button type="button" class="study-tab active" data-study-tab="tutor" role="tab" aria-selected="true">AI Econ Tutor</button>
           <button type="button" class="study-tab" data-study-tab="exam" role="tab" aria-selected="false">Timed AP Exam</button>
-          <button type="button" class="study-tab" data-study-tab="cards" role="tab" aria-selected="false">Concept Flashcards</button>
+          <button type="button" class="study-tab" data-study-tab="cards" role="tab" aria-selected="false">Concept Flashcards (100)</button>
         </div>
 
-        <!-- Panel 1: AI Econ Tutor Chatbot -->
-        <section class="study-panel" data-study-panel="tutor" aria-label="AI Econ Tutor">
-          <div class="tutor-toolbar">
-            <div class="tutor-context-row">
-              <span id="tutor-context-pill" class="tutor-context-pill">General AP Micro &amp; Macro</span>
-              <label class="tutor-context-toggle">
-                <input id="tutor-include-context" type="checkbox" checked />
-                <span>Include active graph</span>
-              </label>
-            </div>
-            <button id="btn-tutor-clear" class="mini-btn" type="button">Clear Chat</button>
-          </div>
-
-          <div class="tutor-quick-prompts" aria-label="Quick study prompts">
-            <button type="button" class="tutor-chip" data-tutor-prompt="Quiz me with a 1-question AP-style multiple choice question on the active model (or a high-yield AP Econ concept if none is open). Wait for my answer before revealing the solution.">Quiz me on this model</button>
-            <button type="button" class="tutor-chip" data-tutor-prompt="Give me a short AP FRQ prompt with parts (a), (b), and (c) on this topic and grade my answer once I reply.">Give me an AP FRQ</button>
-            <button type="button" class="tutor-chip" data-tutor-prompt="Explain the curve shifts and equilibrium changes shown on my current graph in clear AP rubric language.">Explain the shift</button>
-            <button type="button" class="tutor-chip" data-tutor-prompt="What are the top 3 common AP Exam traps students fall for on this topic?">Common exam traps</button>
-          </div>
-
-          <div id="tutor-messages" class="tutor-messages" aria-live="polite"></div>
-
-          <form id="tutor-form" class="tutor-form">
-            <input id="tutor-input" type="text" autocomplete="off" placeholder="Ask an AP Micro/Macro question, request a quiz, or paste an FRQ attempt..." />
-            <button id="btn-tutor-send" class="primary-btn" type="submit">Send</button>
-          </form>
-        </section>
-
-        <!-- Panel 2: Timed AP Exam Simulator -->
-        <section class="study-panel hidden" data-study-panel="exam" aria-label="Timed AP Exam">
-          <div id="exam-setup-view" class="exam-setup-view">
-            <div class="exam-setup-card">
-              <h3>Build Your AP Practice Test</h3>
-              <p>Practice with College Board CED-aligned AP Microeconomics &amp; Macroeconomics multiple-choice questions, instant scoring explanations, and unit-by-unit mastery breakdowns.</p>
-              <div class="exam-setup-grid">
-                <label class="auth-field">
-                  <span>Course</span>
-                  <select id="exam-course-select" class="ctrl-select">
-                    <option value="all">All AP Economics (Micro + Macro)</option>
-                    <option value="micro">AP Microeconomics Only</option>
-                    <option value="macro">AP Macroeconomics Only</option>
-                  </select>
-                </label>
-                <label class="auth-field">
-                  <span>Question Count</span>
-                  <select id="exam-count-select" class="ctrl-select">
-                    <option value="5">5 Questions (Quick Drill)</option>
-                    <option value="10" selected>10 Questions (Mini Exam)</option>
-                    <option value="15">15 Questions (Full Sprint)</option>
-                  </select>
-                </label>
+        <!-- Panel 1: AI Econ Tutor Chatbot (Full-Page Split Layout with Saved Chat History) -->
+        <section class="study-panel is-split" data-study-panel="tutor" aria-label="AI Econ Tutor">
+          <div class="study-split-layout">
+            <aside id="tutor-history-sidebar" class="study-history-sidebar" aria-label="Saved AI Tutor Chats">
+              <div class="study-history-head">
+                <span>Saved Chats</span>
+                <button id="btn-tutor-new-chat" class="mini-btn" type="button">+ New Chat</button>
               </div>
-              <label class="ctrl-toggle exam-timer-opt">
-                <span>Enable AP-Paced Timer (70 sec / question)</span>
-                <input id="exam-timer-toggle" type="checkbox" checked />
-              </label>
-              <button id="btn-exam-start" class="primary-btn exam-start-btn" type="button">Start AP Practice Exam</button>
-            </div>
-          </div>
+              <div id="tutor-history-list" class="study-history-list"></div>
+            </aside>
 
-          <div id="exam-active-view" class="exam-active-view hidden">
-            <div class="exam-topbar">
-              <div class="exam-topbar-left">
-                <span id="exam-progress-text" class="exam-progress-text">Question 1 of 10</span>
-                <span id="exam-unit-badge" class="practice-tag is-unit">AP Micro · Unit 2</span>
+            <div class="study-main-pane">
+              <div class="tutor-toolbar">
+                <div class="tutor-context-row">
+                  <button id="btn-tutor-history-toggle" class="mini-btn study-history-toggle" type="button">History</button>
+                  <span id="tutor-context-pill" class="tutor-context-pill">General AP Micro &amp; Macro</span>
+                  <label class="tutor-context-toggle">
+                    <input id="tutor-include-context" type="checkbox" checked />
+                    <span>Include active graph</span>
+                  </label>
+                </div>
+                <button id="btn-tutor-clear" class="mini-btn" type="button">Reset Chat</button>
               </div>
-              <div class="exam-topbar-right">
-                <span id="exam-timer-badge" class="exam-timer-badge">11:40</span>
-                <button id="btn-exam-quit" class="mini-btn" type="button">End</button>
-              </div>
-            </div>
-            <div id="exam-question-text" class="exam-question-text"></div>
-            <div id="exam-choices" class="exam-choices"></div>
-            <div id="exam-explain-box" class="exam-explain-box hidden"></div>
-            <div class="exam-footer-actions">
-              <button id="btn-exam-ask-tutor" class="tool-btn hidden" type="button">Ask AI Tutor About This</button>
-              <button id="btn-exam-next" class="primary-btn hidden" type="button">Next Question →</button>
-            </div>
-          </div>
 
-          <div id="exam-results-view" class="exam-results-view hidden">
-            <div class="exam-results-card">
-              <div id="exam-score-big" class="exam-score-big">8 / 10 (80%)</div>
-              <div id="exam-score-sub" class="exam-score-sub">AP 5 Pace · Breakdown by College Board CED Unit</div>
-              <div id="exam-unit-breakdown" class="exam-unit-breakdown"></div>
-              <button id="btn-exam-retry" class="primary-btn" type="button">New Practice Exam</button>
+              <div class="tutor-quick-prompts" aria-label="Quick study prompts">
+                <button type="button" class="tutor-chip" data-tutor-prompt="Quiz me with a 1-question AP-style multiple choice question on the active model (or a high-yield AP Econ concept if none is open). Wait for my answer before revealing the solution.">Quiz me on this model</button>
+                <button type="button" class="tutor-chip" data-tutor-prompt="Give me a short AP FRQ prompt with parts (a), (b), and (c) on this topic and grade my answer once I reply.">Give me an AP FRQ</button>
+                <button type="button" class="tutor-chip" data-tutor-prompt="Explain the curve shifts and equilibrium changes shown on my current graph in clear AP rubric language.">Explain the shift</button>
+                <button type="button" class="tutor-chip" data-tutor-prompt="What are the top 3 common AP Exam traps students fall for on this topic?">Common exam traps</button>
+              </div>
+
+              <div id="tutor-messages" class="tutor-messages" aria-live="polite"></div>
+
+              <form id="tutor-form" class="tutor-form">
+                <input id="tutor-input" type="text" autocomplete="off" placeholder="Ask an AP Micro/Macro question, request a quiz, or paste an FRQ attempt..." />
+                <button id="btn-tutor-send" class="primary-btn" type="submit">Send</button>
+              </form>
             </div>
           </div>
         </section>
 
-        <!-- Panel 3: Concept Flashcards -->
+        <!-- Panel 2: Timed AP Exam Simulator (Full-Page Split Layout with Saved Exam History) -->
+        <section class="study-panel is-split hidden" data-study-panel="exam" aria-label="Timed AP Exam">
+          <div class="study-split-layout">
+            <aside id="exam-history-sidebar" class="study-history-sidebar" aria-label="Saved Timed AP Exams">
+              <div class="study-history-head">
+                <span>Exam History</span>
+                <button id="btn-exam-new" class="mini-btn" type="button">+ New Exam</button>
+              </div>
+              <div id="exam-history-list" class="study-history-list"></div>
+            </aside>
+
+            <div class="study-main-pane">
+              <div class="exam-mobile-bar">
+                <button id="btn-exam-history-toggle" class="mini-btn study-history-toggle" type="button">Exam History</button>
+              </div>
+
+              <div id="exam-setup-view" class="exam-setup-view">
+                <div class="exam-setup-card">
+                  <h3>Build Your AP Practice Test</h3>
+                  <p>Practice with College Board CED-aligned AP Microeconomics &amp; Macroeconomics multiple-choice questions, instant scoring explanations, unit-by-unit mastery breakdowns, and saved exam review.</p>
+                  <div class="exam-setup-grid">
+                    <label class="auth-field">
+                      <span>Course</span>
+                      <select id="exam-course-select" class="ctrl-select">
+                        <option value="all">All AP Economics (Micro + Macro)</option>
+                        <option value="micro">AP Microeconomics Only</option>
+                        <option value="macro">AP Macroeconomics Only</option>
+                      </select>
+                    </label>
+                    <label class="auth-field">
+                      <span>Question Count</span>
+                      <select id="exam-count-select" class="ctrl-select">
+                        <option value="5">5 Questions (Quick Drill)</option>
+                        <option value="10" selected>10 Questions (Mini Exam)</option>
+                        <option value="15">15 Questions (Full Sprint)</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="ctrl-toggle exam-timer-opt">
+                    <span>Enable AP-Paced Timer (70 sec / question)</span>
+                    <input id="exam-timer-toggle" type="checkbox" checked />
+                  </label>
+                  <button id="btn-exam-start" class="primary-btn exam-start-btn" type="button">Start AP Practice Exam</button>
+                </div>
+              </div>
+
+              <div id="exam-active-view" class="exam-active-view hidden">
+                <div class="exam-topbar">
+                  <div class="exam-topbar-left">
+                    <span id="exam-progress-text" class="exam-progress-text">Question 1 of 10</span>
+                    <span id="exam-unit-badge" class="practice-tag is-unit">AP Micro · Unit 2</span>
+                  </div>
+                  <div class="exam-topbar-right">
+                    <span id="exam-timer-badge" class="exam-timer-badge">11:40</span>
+                    <button id="btn-exam-quit" class="mini-btn" type="button">End</button>
+                  </div>
+                </div>
+                <div id="exam-q-nav" class="exam-q-nav" aria-label="Question progress"></div>
+                <div id="exam-question-text" class="exam-question-text"></div>
+                <div id="exam-choices" class="exam-choices"></div>
+                <div id="exam-explain-box" class="exam-explain-box hidden"></div>
+                <div class="exam-footer-actions">
+                  <button id="btn-exam-ask-tutor" class="tool-btn hidden" type="button">Ask AI Tutor About This</button>
+                  <button id="btn-exam-next" class="primary-btn hidden" type="button">Next Question →</button>
+                </div>
+              </div>
+
+              <div id="exam-results-view" class="exam-results-view hidden">
+                <div class="exam-results-card">
+                  <div id="exam-score-big" class="exam-score-big">8 / 10 (80%)</div>
+                  <div id="exam-score-sub" class="exam-score-sub">AP 5 Pace · Breakdown by College Board CED Unit</div>
+                  <div id="exam-unit-breakdown" class="exam-unit-breakdown"></div>
+                  <div id="exam-review-list" class="exam-review-list"></div>
+                  <button id="btn-exam-retry" class="primary-btn" type="button">New Practice Exam</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Panel 3: Concept Flashcards (100 Cards) -->
         <section class="study-panel hidden" data-study-panel="cards" aria-label="Concept Flashcards">
           <div class="cards-toolbar">
-            <select id="flashcard-filter" class="ctrl-select cards-filter-select" aria-label="Filter flashcards">
-              <option value="all">All Cards (Micro + Macro)</option>
-              <option value="micro">AP Microeconomics</option>
-              <option value="macro">AP Macroeconomics</option>
-              <option value="review">Needs Review Only</option>
-            </select>
+            <div class="cards-toolbar-left">
+              <select id="flashcard-filter" class="ctrl-select cards-filter-select" aria-label="Filter flashcards">
+                <option value="all">All 100 Cards (Micro + Macro)</option>
+                <option value="micro">AP Microeconomics (50)</option>
+                <option value="macro">AP Macroeconomics (50)</option>
+                <option value="review">Needs Review Only</option>
+              </select>
+              <button id="btn-card-shuffle" class="mini-btn" type="button" title="Shuffle active deck">Shuffle ⇄</button>
+            </div>
             <div class="cards-stats">
-              <span id="flashcard-counter" class="cards-stat-pill">Card 1 / 32</span>
-              <span id="flashcard-mastery" class="cards-stat-pill is-mastery">0 / 32 Mastered</span>
+              <span id="flashcard-counter" class="cards-stat-pill">Card 1 / 100</span>
+              <span id="flashcard-mastery" class="cards-stat-pill is-mastery">0 / 100 Mastered</span>
             </div>
           </div>
 

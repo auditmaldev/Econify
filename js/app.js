@@ -2916,7 +2916,7 @@ const PRO_TOUR_STEPS = [
   {
     badge: 'Pro Step 2 of 4 · AI Tutor & Study Hub',
     title: 'Launch a Pro Study Tool',
-    desc: 'Click any tile in your Study Hub — chat with the AI Econ Tutor, take a timed 33-question AP Practice Exam, or drill 32 concept & formula flashcards.',
+    desc: 'Click any tile in your Study Hub — chat with the full-page AI Econ Tutor, take a timed AP Practice Exam with saved history, or drill 100 concept & formula flashcards.',
     actionLabel: 'Next →',
     spotlightSelector: '#pro-study-dock',
     taskText: 'Click any Study Hub tile to open it',
@@ -4022,9 +4022,9 @@ function updateDockFlashcardCount() {
     const raw = window.localStorage.getItem('econify_pro_flashcards_v1');
     const parsed = raw ? JSON.parse(raw) : [];
     const count = Array.isArray(parsed) ? parsed.length : 0;
-    el.textContent = `${count} / 32 mastered`;
+    el.textContent = `${count} / 100 mastered`;
   } catch {
-    el.textContent = '0 / 32 mastered';
+    el.textContent = '0 / 100 mastered';
   }
 }
 
