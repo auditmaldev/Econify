@@ -175,6 +175,7 @@ function toggleCompareMode(forceState) {
   renderSidebar();
   renderControlsPanel();
   renderActiveSim();
+  checkInteractiveTourProgress();
 }
 
 const SIM_ALIASES = {
@@ -538,6 +539,9 @@ function makeAxisPanHandler(paneKey) {
   };
 }
 
+let prevMetricValues = new Map();
+let prevMetricContext = '';
+
 function renderActiveSim(skipScalePanelRebuild = false) {
   let metrics = [];
 
@@ -580,20 +584,31 @@ function renderActiveSim(skipScalePanelRebuild = false) {
     renderPane('B', paneBEl);
   }
 
+  const ctxKey = `${state.compareMode ? state.activePane : 'A'}:${getFocusedPane().simId}`;
+  const sameCtx = ctxKey === prevMetricContext;
+  const nextMetricValues = new Map();
+
   elMetricsBar.innerHTML = metrics.map((m) => {
     const tone = ['pos', 'neg', 'warn'].includes(m.tone) ? m.tone : '';
+    const valStr = String(m.value);
+    const changed = sameCtx && prevMetricValues.has(m.label) && prevMetricValues.get(m.label) !== valStr;
+    nextMetricValues.set(m.label, valStr);
     return `
-    <div class="metric-chip">
+    <div class="metric-chip${changed ? ' just-updated' : ''}">
       <span class="metric-label">${escapeHtml(m.label)}</span>
       <span class="metric-value ${tone}">${escapeHtml(m.value)}</span>
     </div>
   `;
   }).join('');
 
+  prevMetricContext = ctxKey;
+  prevMetricValues = nextMetricValues;
+
   if (!skipScalePanelRebuild) {
     renderAxisScalePanel();
   }
   whiteboard.resize();
+  checkInteractiveTourProgress();
 }
 
 function renderAxisScalePanel() {
@@ -921,6 +936,7 @@ function setWorkspaceMode(mode) {
 
   whiteboard.setMode(mode);
   whiteboard.resize();
+  checkInteractiveTourProgress();
 }
 
 /* ================================================================
@@ -1232,8 +1248,12 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     closeToolsMenu();
+    if (elTourCoach && !elTourCoach.classList.contains('hidden')) {
+      dismissInteractiveTour(true);
+      return;
+    }
     if (elOnboardingModal && !elOnboardingModal.classList.contains('hidden')) {
-      closeOnboarding(true);
+      closePlansModal(true);
       return;
     }
     if (elInfoModal && !elInfoModal.classList.contains('hidden')) {
@@ -1295,11 +1315,41 @@ const elHeroTyped = document.getElementById('hero-typed-text');
 const btnCarouselToggle = document.getElementById('btn-carousel-toggle');
 
 let homeFilter = 'all';
+let homeCategory = 'all';
 let homeViewMode = 'carousel'; // 'carousel' | 'grid'
 let carouselPaused = false;
 let carouselHovered = false;
 let carouselRafId = null;
 let carouselLastTs = 0;
+
+const MODEL_CATEGORIES = {
+  ppc: ['markets'],
+  utility: ['markets'],
+  supply_demand: ['markets'],
+  intl_trade: ['markets'],
+  externalities: ['markets'],
+  lorenz: ['markets'],
+  factor_market: ['markets'],
+  monopsony: ['markets'],
+  production_fn: ['firms'],
+  sr_costs: ['firms'],
+  lr_costs: ['firms'],
+  perfect_comp: ['firms'],
+  monopoly: ['firms'],
+  natural_monopoly: ['firms'],
+  monop_comp: ['firms'],
+  game_theory: ['tables', 'firms'],
+  circular_flow: ['macro_policy'],
+  business_cycle: ['macro_policy'],
+  adas: ['macro_policy'],
+  phillips_curve: ['macro_policy'],
+  agg_prod_fn: ['macro_policy'],
+  forex: ['macro_policy'],
+  money_market: ['money'],
+  reserve_market: ['money'],
+  loanable_funds: ['money'],
+  t_account: ['money', 'tables']
+};
 
 const MODEL_SHORT_CODES = {
   ppc: 'PPC',
@@ -1394,6 +1444,7 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
     title,
     desc: matchedTopic.notes,
     capability,
+    categories: MODEL_CATEGORIES[simId] || [],
     topicsLabel: topicTags.length ? `Topics ${topicTags.slice(0, 3).join(', ')}` : matchedUnit.number,
     sublink: `#model/${simId}`,
     haystack
@@ -1436,15 +1487,14 @@ function getModelIconSvg(simId) {
 function buildShowcaseCardHtml(m, idx = 0) {
   return `
     <a class="showcase-card ${m.courseId === 'macro' ? 'is-macro' : 'is-micro'}" href="${escapeHtml(m.sublink)}" style="--i:${Math.min(idx, 18)}">
-      <div class="sc-top">
-        <div class="sc-brand">
-          <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
-          <span class="sc-code">${escapeHtml(m.shortCode)}</span>
-        </div>
-        <span class="sc-unit-pill">${escapeHtml(m.unitBadge)}</span>
+      <div class="sc-preview" aria-hidden="true">
+        <span class="sc-preview-badge">${escapeHtml(m.unitBadge)}</span>
+        <span class="sc-preview-code">${escapeHtml(m.shortCode)}</span>
+        ${getModelIconSvg(m.simId)}
       </div>
       <div class="sc-mid">
         <div class="sc-title">${escapeHtml(m.title)}</div>
+        <div class="sc-desc">${escapeHtml(m.desc || '')}</div>
         <div class="sc-meta">
           <span class="course-dot ${m.courseId === 'macro' ? 'macro' : ''}"></span>
           <span>${escapeHtml(m.topicsLabel)}</span>
@@ -1463,6 +1513,7 @@ function getFilteredHomeModels() {
   const tokens = (elHomeSearch.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   return MODEL_DIRECTORY.filter((m) => {
     if (homeFilter !== 'all' && m.courseId !== homeFilter) return false;
+    if (homeCategory !== 'all' && !(m.categories || []).includes(homeCategory)) return false;
     if (!tokens.length) return true;
     return tokens.every((tk) => m.haystack.includes(tk));
   });
@@ -1507,7 +1558,7 @@ function renderHomeGrid() {
   const items = getFilteredHomeModels();
   elShowcaseCount.textContent = `(${items.length})`;
 
-  const useCarousel = homeViewMode === 'carousel' && !hasSearch && items.length > 0;
+  const useCarousel = homeViewMode === 'carousel' && !hasSearch && homeCategory === 'all' && items.length > 4;
   elCarouselViewport.classList.toggle('hidden', !useCarousel);
   elCarouselControls.classList.toggle('hidden', !useCarousel);
   if (elShowcasePausePill) elShowcasePausePill.classList.toggle('hidden', !useCarousel);
@@ -1880,6 +1931,15 @@ document.querySelectorAll('.home-filter-btn').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('#home-category-bar .cat-pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#home-category-bar .cat-pill').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    homeCategory = btn.dataset.category || 'all';
+    renderHomeGrid();
+  });
+});
+
 document.querySelectorAll('.view-tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.view-tab-btn').forEach((b) => b.classList.remove('active'));
@@ -1899,11 +1959,11 @@ btnCarouselToggle.addEventListener('click', () => {
 });
 
 document.getElementById('btn-carousel-prev').addEventListener('click', () => {
-  elCarouselViewport.scrollBy({ left: -268, behavior: 'smooth' });
+  elCarouselViewport.scrollBy({ left: -282, behavior: 'smooth' });
 });
 
 document.getElementById('btn-carousel-next').addEventListener('click', () => {
-  elCarouselViewport.scrollBy({ left: 268, behavior: 'smooth' });
+  elCarouselViewport.scrollBy({ left: 282, behavior: 'smooth' });
 });
 
 // Copy stateful shareable link for active model / Compare Mode / whiteboard
@@ -2134,56 +2194,96 @@ function initHomeGridTrail() {
 }
 
 /* ================================================================
- * FIRST-TIME ONBOARDING TUTORIAL & FREE / PRO PLACEHOLDER
+ * INTERACTIVE GUIDED TOUR & FREE / PRO PLAN MODAL
  * ================================================================ */
 const ONB_STORAGE_KEY = 'econify_onboarding_done_v1';
 const PLAN_STORAGE_KEY = 'econify_plan_choice_v1';
 
-const elOnboardingModal = document.getElementById('onboarding-modal');
-const elOnbStepBadge = document.getElementById('onb-step-badge');
-const elOnbTutorialStage = document.getElementById('onb-tutorial-stage');
-const elOnbPlanStage = document.getElementById('onb-plan-stage');
-const elOnbVisual = document.getElementById('onb-visual');
-const elOnbTitle = document.getElementById('onb-title');
-const elOnbDesc = document.getElementById('onb-desc');
-const elOnbTips = document.getElementById('onb-tips');
-const elOnbDots = document.getElementById('onb-dots');
-const elOnbProNotice = document.getElementById('onb-pro-notice');
-const btnOnbSkip = document.getElementById('btn-onb-skip');
-const btnOnbBack = document.getElementById('btn-onb-back');
-const btnOnbNext = document.getElementById('btn-onb-next');
+const elTourCoach = document.getElementById('tour-coach');
+const elTourStepBadge = document.getElementById('tour-step-badge');
+const elTourTitle = document.getElementById('tour-title');
+const elTourDesc = document.getElementById('tour-desc');
+const elTourTaskPill = document.getElementById('tour-task-pill');
+const elTourTaskIcon = document.getElementById('tour-task-icon');
+const elTourTaskText = document.getElementById('tour-task-text');
+const elTourDots = document.getElementById('tour-dots');
+const btnTourSkip = document.getElementById('btn-tour-skip');
+const btnTourAction = document.getElementById('btn-tour-action');
 
-const ONB_STEPS = [
+const elOnboardingModal = document.getElementById('onboarding-modal');
+const elOnbProNotice = document.getElementById('onb-pro-notice');
+
+const INTERACTIVE_TOUR_STEPS = [
   {
+    badge: 'Quick Tour · Welcome',
     title: 'Welcome to Econify',
-    desc: 'Explore 26 interactive AP Microeconomics & Macroeconomics models built for live classrooms, smart boards, and exam review.',
-    visual: '<svg width="240" height="84" viewBox="0 0 240 84" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 10v62h192" stroke="#64748b" stroke-width="2.2"/><path d="M44 16 L170 66" stroke="#2563eb" stroke-width="3"/><path d="M44 66 L170 16" stroke="#dc2626" stroke-width="3"/><path d="M74 16 L200 66" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"/><circle cx="122" cy="41" r="5" fill="#16a34a"/><path d="M108 32 L132 32" stroke="#16a34a" stroke-width="2.2"/></svg>',
-    tips: [
-      { head: 'Drag Curves & Points', body: 'Grab any curve or equilibrium dot directly with a mouse, finger, or smart-board pen.' },
-      { head: 'Pan & Scale Axes', body: 'Drag empty graph paper to pan, or open Axis Scaling to set exact min, max, and step values.' }
-    ]
+    desc: 'Take a 30-second hands-on tour right inside the live simulator — shift a curve, open Side-by-Side Compare, and try Annotate mode.',
+    actionLabel: 'Try It Live →',
+    spotlightSelector: null,
+    taskText: null,
+    doneText: null,
+    check: null
   },
   {
-    title: 'Compare Graphs & Export PNGs',
-    desc: 'Teach linked macro and micro concepts side by side, edit any value directly in its box, and drop crisp graphs straight into slides.',
-    visual: '<svg width="240" height="84" viewBox="0 0 240 84" fill="none" stroke-linecap="round"><rect x="14" y="10" width="96" height="64" rx="8" stroke="#2563eb" stroke-width="2" fill="rgba(37,99,235,0.06)"/><path d="M28 22v40h68" stroke="#64748b" stroke-width="1.8"/><path d="M36 28 L88 56 M36 56 L88 28" stroke="#2563eb" stroke-width="2.2"/><rect x="130" y="10" width="96" height="64" rx="8" stroke="#0d9488" stroke-width="2" fill="rgba(13,148,136,0.06)"/><path d="M144 22v40h68" stroke="#64748b" stroke-width="1.8"/><path d="M154 26 Q166 54 206 58" stroke="#0d9488" stroke-width="2.4"/><line x1="178" y1="24" x2="178" y2="60" stroke="#0f172a" stroke-width="2"/></svg>',
-    tips: [
-      { head: 'Side-by-Side Compare', body: 'Click Compare in the top stage bar to pair any two models (like AD–AS + Phillips Curve).' },
-      { head: 'One-Click PNG Download', body: 'Export the full stage or an individual pane cleanly for worksheets, quizzes, and decks.' }
-    ]
+    badge: 'Step 1 of 3 · Live Graph',
+    title: 'Shift Supply & Demand',
+    desc: 'Grab either the blue Demand (D) or red Supply (S) curve directly on the graph and drag it left or right — or use the sliders on the right.',
+    actionLabel: 'Next →',
+    spotlightSelector: '#stage-canvas-wrap',
+    taskText: 'Drag Demand or Supply on the graph',
+    doneText: 'Nice! Equilibrium updated live',
+    onEnter: () => {
+      const entry = MODEL_DIRECTORY.find((m) => m.simId === 'supply_demand');
+      state.compareMode = false;
+      state.activePane = 'A';
+      syncCompareButtons();
+      showWorkspace();
+      if (entry) {
+        document.querySelectorAll('.course-tab').forEach((t) => {
+          t.classList.toggle('active', t.dataset.course === entry.courseId);
+        });
+        selectTopic(entry.courseId, entry.unitId, entry.topicCode, true);
+      }
+      state.simState.dShift = 0;
+      state.simState.sShift = 0;
+      setWorkspaceMode('sim');
+      renderControlsPanel();
+      renderActiveSim();
+    },
+    check: () => state.simId === 'supply_demand' && (state.simState.dShift !== 0 || state.simState.sShift !== 0)
   },
   {
-    title: 'Whiteboard & Shareable Graph Links',
-    desc: 'Draw right on top of any simulation, sketch from scratch on Econ Axes, or copy a link that preserves your exact curve shifts.',
-    visual: '<svg width="240" height="84" viewBox="0 0 240 84" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="12" width="124" height="60" rx="8" stroke="#0d9488" stroke-width="2" fill="rgba(13,148,136,0.06)"/><path d="M40 52 C56 26, 78 58, 96 34 C108 20, 122 42, 134 30" stroke="#9333ea" stroke-width="3"/><rect x="162" y="24" width="60" height="36" rx="18" stroke="#2563eb" stroke-width="2.2" fill="rgba(37,99,235,0.08)"/><path d="M180 42h24" stroke="#2563eb" stroke-width="2.4"/></svg>',
-    tips: [
-      { head: 'Annotate & Whiteboard', body: 'Use Annotate inside any model, or open the standalone Whiteboard from the top bar or home.' },
-      { head: 'Stateful Share Links', body: 'Tools → Copy Shareable Link encodes your shifts, labels, scales, and Compare Mode in the URL.' }
-    ]
+    badge: 'Step 2 of 3 · Split View',
+    title: 'Compare Two Graphs Side by Side',
+    desc: 'Pair linked AP models together (like AD–AS + Phillips Curve or Supply & Demand + Perfect Competition) and adjust each independently.',
+    actionLabel: 'Next →',
+    spotlightSelector: '#btn-compare-mode',
+    taskText: 'Click Compare in the top stage bar',
+    doneText: 'Split View opened!',
+    onEnter: () => {
+      if (state.compareMode) toggleCompareMode(false);
+    },
+    check: () => state.compareMode === true
+  },
+  {
+    badge: 'Step 3 of 3 · Smart Board',
+    title: 'Draw Right Over Any Graph',
+    desc: 'Switch to Annotate to highlight shifts, label equilibrium points, or draw with a smart-board pen directly on top of the live graph.',
+    actionLabel: 'See Plans →',
+    spotlightSelector: '#mode-annotate',
+    taskText: 'Click Annotate in the top bar',
+    doneText: 'Annotate mode active!',
+    onEnter: () => {
+      if (state.mode === 'annotate') setWorkspaceMode('sim');
+    },
+    check: () => state.mode === 'annotate'
   }
 ];
 
-let onbStepIndex = 0; // 0, 1, 2 = tutorial slides; 3 = Free vs. Pro screen
+let tourStepIndex = -1;
+let tourStepCompleted = false;
+let tourAdvanceTimer = null;
+let tourSpotlightEl = null;
 
 function readStorage(key) {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -2193,84 +2293,150 @@ function writeStorage(key, val) {
   try { window.localStorage.setItem(key, val); } catch { /* ignore private mode */ }
 }
 
-function renderOnboardingStep() {
-  const isPlanStep = onbStepIndex >= ONB_STEPS.length;
-  elOnbStepBadge.textContent = isPlanStep ? 'Final Step · Plans' : `Step ${onbStepIndex + 1} of ${ONB_STEPS.length + 1}`;
-  elOnbTutorialStage.classList.toggle('hidden', isPlanStep);
-  elOnbPlanStage.classList.toggle('hidden', !isPlanStep);
-  if (elOnbProNotice) elOnbProNotice.classList.add('hidden');
-
-  if (!isPlanStep) {
-    const s = ONB_STEPS[onbStepIndex];
-    elOnbVisual.innerHTML = s.visual;
-    elOnbTitle.textContent = s.title;
-    elOnbDesc.textContent = s.desc;
-    elOnbTips.innerHTML = '';
-    s.tips.forEach((tip) => {
-      const li = document.createElement('li');
-      const strong = document.createElement('strong');
-      strong.textContent = tip.head;
-      li.appendChild(strong);
-      li.appendChild(document.createTextNode(tip.body));
-      elOnbTips.appendChild(li);
-    });
-  }
-
-  // Progress dots
-  elOnbDots.innerHTML = '';
-  for (let i = 0; i <= ONB_STEPS.length; i++) {
-    const dot = document.createElement('span');
-    dot.className = `onb-dot ${i === onbStepIndex ? 'active' : ''}`;
-    elOnbDots.appendChild(dot);
-  }
-
-  btnOnbBack.classList.toggle('hidden', onbStepIndex === 0);
-  btnOnbSkip.classList.toggle('hidden', isPlanStep);
-  btnOnbNext.classList.toggle('hidden', isPlanStep);
-  if (!isPlanStep) {
-    btnOnbNext.textContent = onbStepIndex === ONB_STEPS.length - 1 ? 'See Plans →' : 'Next →';
+function clearTourAdvanceTimer() {
+  if (tourAdvanceTimer !== null) {
+    clearTimeout(tourAdvanceTimer);
+    tourAdvanceTimer = null;
   }
 }
 
-function openOnboarding(startAtStep = 0) {
+function clearTourSpotlight() {
+  if (tourSpotlightEl) {
+    tourSpotlightEl.classList.remove('tour-spotlight');
+    tourSpotlightEl = null;
+  }
+}
+
+function applyTourSpotlight(selector) {
+  clearTourSpotlight();
+  if (!selector) return;
+  const el = document.querySelector(selector);
+  if (el) {
+    el.classList.add('tour-spotlight');
+    tourSpotlightEl = el;
+  }
+}
+
+function renderInteractiveTourCoach() {
+  if (!elTourCoach || tourStepIndex < 0 || tourStepIndex >= INTERACTIVE_TOUR_STEPS.length) return;
+  const step = INTERACTIVE_TOUR_STEPS[tourStepIndex];
+
+  if (elTourStepBadge) elTourStepBadge.textContent = step.badge;
+  if (elTourTitle) elTourTitle.textContent = step.title;
+  if (elTourDesc) elTourDesc.textContent = step.desc;
+
+  if (elTourTaskPill && elTourTaskIcon && elTourTaskText) {
+    if (step.taskText) {
+      elTourTaskPill.classList.remove('hidden');
+      elTourTaskPill.classList.toggle('is-done', tourStepCompleted);
+      elTourTaskIcon.textContent = tourStepCompleted ? '✓' : '○';
+      elTourTaskText.textContent = tourStepCompleted ? (step.doneText || 'Completed!') : step.taskText;
+    } else {
+      elTourTaskPill.classList.add('hidden');
+      elTourTaskPill.classList.remove('is-done');
+    }
+  }
+
+  if (elTourDots) {
+    elTourDots.innerHTML = '';
+    for (let i = 0; i < INTERACTIVE_TOUR_STEPS.length; i++) {
+      const dot = document.createElement('span');
+      dot.className = `onb-dot ${i === tourStepIndex ? 'active' : ''}`;
+      elTourDots.appendChild(dot);
+    }
+  }
+
+  if (btnTourAction) btnTourAction.textContent = step.actionLabel;
+  if (btnTourSkip) btnTourSkip.textContent = tourStepIndex === 0 ? 'Skip to Plans' : 'Skip Tour';
+
+  elTourCoach.classList.remove('hidden');
+}
+
+function startInteractiveTour(stepIdx = 0) {
+  if (!elTourCoach) return;
+  clearTourAdvanceTimer();
+  closePlansModal(false);
+
+  const clamped = Math.max(0, Math.min(INTERACTIVE_TOUR_STEPS.length - 1, stepIdx));
+  const step = INTERACTIVE_TOUR_STEPS[clamped];
+
+  // Keep tourStepIndex paused during onEnter() so setup renders cannot prematurely complete the step
+  tourStepIndex = -1;
+  tourStepCompleted = false;
+  if (typeof step.onEnter === 'function') {
+    step.onEnter();
+  }
+
+  tourStepIndex = clamped;
+  renderInteractiveTourCoach();
+  applyTourSpotlight(step.spotlightSelector);
+}
+
+function dismissInteractiveTour(markSeen = true) {
+  clearTourAdvanceTimer();
+  clearTourSpotlight();
+  tourStepIndex = -1;
+  tourStepCompleted = false;
+  if (markSeen) writeStorage(ONB_STORAGE_KEY, '1');
+  if (elTourCoach) elTourCoach.classList.add('hidden');
+}
+
+function checkInteractiveTourProgress() {
+  if (tourStepIndex < 1 || tourStepIndex >= INTERACTIVE_TOUR_STEPS.length || tourStepCompleted) return;
+  const step = INTERACTIVE_TOUR_STEPS[tourStepIndex];
+  if (typeof step.check !== 'function' || !step.check()) return;
+
+  tourStepCompleted = true;
+  renderInteractiveTourCoach();
+  clearTourAdvanceTimer();
+
+  const nextIdx = tourStepIndex + 1;
+  tourAdvanceTimer = setTimeout(() => {
+    tourAdvanceTimer = null;
+    if (tourStepIndex < 0) return;
+    if (nextIdx < INTERACTIVE_TOUR_STEPS.length) {
+      startInteractiveTour(nextIdx);
+    } else {
+      dismissInteractiveTour(false);
+      openPlansModal();
+    }
+  }, 850);
+}
+
+function openPlansModal() {
+  dismissInteractiveTour(false);
   if (!elOnboardingModal) return;
-  onbStepIndex = Math.max(0, Math.min(ONB_STEPS.length, startAtStep));
-  renderOnboardingStep();
+  if (elOnbProNotice) elOnbProNotice.classList.add('hidden');
   elOnboardingModal.classList.remove('hidden');
 }
 
-function closeOnboarding(markSeen = true) {
+function closePlansModal(markSeen = true) {
   if (markSeen) writeStorage(ONB_STORAGE_KEY, '1');
   if (elOnboardingModal) elOnboardingModal.classList.add('hidden');
 }
 
-btnOnbNext?.addEventListener('click', () => {
-  if (onbStepIndex < ONB_STEPS.length) {
-    onbStepIndex += 1;
-    renderOnboardingStep();
+btnTourAction?.addEventListener('click', () => {
+  if (tourStepIndex < 0) return;
+  clearTourAdvanceTimer();
+  const nextIdx = tourStepIndex + 1;
+  if (nextIdx < INTERACTIVE_TOUR_STEPS.length) {
+    startInteractiveTour(nextIdx);
+  } else {
+    openPlansModal();
   }
 });
 
-btnOnbBack?.addEventListener('click', () => {
-  if (onbStepIndex > 0) {
-    onbStepIndex -= 1;
-    renderOnboardingStep();
-  }
-});
+btnTourSkip?.addEventListener('click', () => openPlansModal());
+document.getElementById('btn-close-tour')?.addEventListener('click', () => dismissInteractiveTour(true));
 
-btnOnbSkip?.addEventListener('click', () => {
-  onbStepIndex = ONB_STEPS.length;
-  renderOnboardingStep();
-});
-
-document.getElementById('btn-close-onb')?.addEventListener('click', () => closeOnboarding(true));
+document.getElementById('btn-close-onb')?.addEventListener('click', () => closePlansModal(true));
 elOnboardingModal?.addEventListener('click', (e) => {
-  if (e.target === elOnboardingModal) closeOnboarding(true);
+  if (e.target === elOnboardingModal) closePlansModal(true);
 });
 
 document.getElementById('btn-choose-free')?.addEventListener('click', () => {
   writeStorage(PLAN_STORAGE_KEY, 'free');
-  closeOnboarding(true);
+  closePlansModal(true);
   showToast('Welcome to Econify Free!');
 });
 
@@ -2281,12 +2447,12 @@ document.getElementById('btn-choose-pro')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-pro-continue-free')?.addEventListener('click', () => {
-  closeOnboarding(true);
+  closePlansModal(true);
   showToast('You’re all set on Econify Free!');
 });
 
-document.getElementById('btn-open-tour')?.addEventListener('click', () => openOnboarding(0));
-document.getElementById('btn-open-plans')?.addEventListener('click', () => openOnboarding(ONB_STEPS.length));
+document.getElementById('btn-open-tour')?.addEventListener('click', () => startInteractiveTour(1));
+document.getElementById('btn-open-plans')?.addEventListener('click', () => openPlansModal());
 
 window.addEventListener('resize', () => whiteboard.resize());
 
@@ -2295,7 +2461,7 @@ initHomeGridTrail();
 // Initialize via Hash Router (opens Homepage by default, or direct #model/<id> sub-link)
 handleRoute();
 
-// Show first-time onboarding once (skip auto-popup if landing directly on a shared ?s= graph link)
+// Show first-time interactive tour once (skip auto-popup if landing directly on a shared ?s= graph link)
 if (!readStorage(ONB_STORAGE_KEY) && !window.location.hash.includes('?s=')) {
-  openOnboarding(0);
+  startInteractiveTour(0);
 }

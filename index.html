@@ -163,6 +163,15 @@
             </div>
           </div>
 
+          <div id="home-category-bar" class="home-category-bar" role="tablist" aria-label="Filter models by topic category">
+            <button type="button" class="cat-pill active" data-category="all">All Models</button>
+            <button type="button" class="cat-pill" data-category="markets">Markets &amp; Trade</button>
+            <button type="button" class="cat-pill" data-category="firms">Costs &amp; Firms</button>
+            <button type="button" class="cat-pill" data-category="macro_policy">Macro &amp; Policy</button>
+            <button type="button" class="cat-pill" data-category="money">Money &amp; Banking</button>
+            <button type="button" class="cat-pill" data-category="tables">Matrices &amp; Tables</button>
+          </div>
+
           <div id="home-carousel-viewport" class="carousel-viewport">
             <div id="home-carousel-track" class="carousel-track"></div>
           </div>
@@ -388,29 +397,46 @@
       </div>
     </div>
 
-    <!-- Modal: First-Time Onboarding Tutorial & Free/Pro Plan Picker -->
-    <div id="onboarding-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onb-title">
+    <!-- Floating Interactive Guided Tour Coachmark (Hands-On Live Walkthrough) -->
+    <aside id="tour-coach" class="tour-coach hidden" role="region" aria-label="Interactive Econify Tour">
+      <div class="tour-coach-top">
+        <div class="tour-coach-meta">
+          <img src="favicon.svg" alt="" width="20" height="20" class="onb-logo" aria-hidden="true" />
+          <span id="tour-step-badge" class="onb-step-badge">Interactive Tour</span>
+        </div>
+        <button id="btn-close-tour" class="icon-btn tour-close-btn" type="button" aria-label="Dismiss tour">✕</button>
+      </div>
+      <div id="tour-coach-body" class="tour-coach-body">
+        <h3 id="tour-title" class="tour-title">Welcome to Econify</h3>
+        <p id="tour-desc" class="tour-desc"></p>
+        <div id="tour-task-pill" class="tour-task-pill hidden">
+          <span id="tour-task-icon" class="tour-task-icon" aria-hidden="true">○</span>
+          <span id="tour-task-text"></span>
+        </div>
+      </div>
+      <div class="tour-coach-foot">
+        <div id="tour-dots" class="onb-dots" aria-hidden="true"></div>
+        <div class="tour-nav-btns">
+          <button type="button" id="btn-tour-skip" class="mini-btn">Skip to Plans</button>
+          <button type="button" id="btn-tour-action" class="primary-btn tour-action-btn">Try It Live →</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Modal: Free vs. Premium (Pro) Plan Screen -->
+    <div id="onboarding-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
       <div class="modal-card onb-modal-card">
         <div class="onb-top">
           <div class="onb-brand-row">
             <img src="favicon.svg" alt="" width="24" height="24" class="onb-logo" aria-hidden="true" />
-            <span id="onb-step-badge" class="onb-step-badge">Step 1 of 4</span>
+            <span class="onb-step-badge">Choose Your Plan</span>
           </div>
-          <button id="btn-close-onb" class="icon-btn" type="button" aria-label="Close onboarding">✕</button>
+          <button id="btn-close-onb" class="icon-btn" type="button" aria-label="Close plan picker">✕</button>
         </div>
 
-        <!-- Steps 1–3: Interactive Tutorial Slides -->
-        <div id="onb-tutorial-stage" class="onb-stage">
-          <div id="onb-visual" class="onb-visual" aria-hidden="true"></div>
-          <h2 id="onb-title" class="onb-title">Welcome to Econify</h2>
-          <p id="onb-desc" class="onb-desc"></p>
-          <ul id="onb-tips" class="onb-tips"></ul>
-        </div>
-
-        <!-- Step 4: Free vs. Premium (Pro) Placeholder Screen -->
-        <div id="onb-plan-stage" class="onb-stage hidden">
+        <div id="onb-plan-stage" class="onb-stage">
           <div class="onb-plan-header">
-            <h2 class="onb-title">Choose Your Econify Plan</h2>
+            <h2 id="plan-modal-title" class="onb-title">Choose Your Econify Plan</h2>
             <p class="onb-desc">Start graphing immediately for free, or preview what’s coming in Econify Pro. Accounts &amp; billing are launching soon.</p>
           </div>
           <div class="plan-grid">
@@ -447,15 +473,6 @@
           <div id="onb-pro-notice" class="onb-pro-notice hidden">
             <strong>Econify Pro accounts &amp; checkout aren’t live yet.</strong> Your interest is noted locally—you have full access to every simulator on the Free tier right now.
             <button type="button" id="btn-pro-continue-free" class="mini-btn">Start Using Econify Free →</button>
-          </div>
-        </div>
-
-        <div class="onb-footer">
-          <div id="onb-dots" class="onb-dots" aria-hidden="true"></div>
-          <div class="onb-nav-btns">
-            <button type="button" id="btn-onb-skip" class="mini-btn">Skip to Plans</button>
-            <button type="button" id="btn-onb-back" class="mini-btn hidden">← Back</button>
-            <button type="button" id="btn-onb-next" class="primary-btn">Next →</button>
           </div>
         </div>
       </div>
