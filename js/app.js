@@ -1329,21 +1329,11 @@ const elHomeView = document.getElementById('home-view');
 const elWorkspaceView = document.getElementById('workspace-view');
 const elHomeGrid = document.getElementById('home-models-grid');
 const elHomeSearch = document.getElementById('home-search-input');
-const elCarouselViewport = document.getElementById('home-carousel-viewport');
-const elCarouselTrack = document.getElementById('home-carousel-track');
-const elCarouselControls = document.getElementById('carousel-controls');
 const elShowcaseCount = document.getElementById('showcase-count');
-const elShowcasePausePill = document.getElementById('showcase-pause-pill');
 const elHeroTyped = document.getElementById('hero-typed-text');
-const btnCarouselToggle = document.getElementById('btn-carousel-toggle');
 
 let homeFilter = 'all';
 let homeCategory = 'all';
-let homeViewMode = 'carousel'; // 'carousel' | 'grid'
-let carouselPaused = false;
-let carouselHovered = false;
-let carouselRafId = null;
-let carouselLastTs = 0;
 
 const MODEL_CATEGORIES = {
   ppc: ['markets'],
@@ -1420,6 +1410,12 @@ const PRIMARY_TOPIC_FOR_SIM = {
   forex: '6.3'
 };
 
+// Explicit clean display titles for multi-panel models where defaultLabels uses titleMarket
+const MODEL_DISPLAY_TITLES = {
+  perfect_comp: 'Perfect Competition (Market & Firm)',
+  factor_market: 'Competitive Labor Market'
+};
+
 // Build deduplicated directory of all 26 models with their primary course, unit, topic & sub-link
 const MODEL_DIRECTORY = [];
 const seenSimIds = new Set();
@@ -1443,7 +1439,7 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
       }
     }
   }
-  const title = sim.defaultLabels?.title || sim.defaultLabels?.titleMarket || matchedTopic.title;
+  const title = MODEL_DISPLAY_TITLES[simId] || sim.defaultLabels?.title || sim.defaultLabels?.titleMarket || matchedTopic.title;
   const unitShort = matchedUnit.number.replace(/Unit\s+/i, 'U');
   const capability = simId === 'game_theory'
     ? 'Payoff Matrix'
@@ -1475,36 +1471,257 @@ for (const [simId, sim] of Object.entries(ALL_SIMS)) {
 }
 
 function getModelIconSvg(simId) {
-  const wrap = (inner) => `<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v20h20" stroke="#64748b" stroke-width="1.8"/>${inner}</svg>`;
+  const axes = (inner) => `
+    <svg viewBox="0 0 180 76" fill="none" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+      <path d="M56 14 V66 H134" stroke="#64748b" stroke-width="1.35"/>
+      <path d="M53.5 17 L56 13.5 L58.5 17 M131 63.5 L134.5 66 L131 68.5" stroke="#64748b" stroke-width="1.2"/>
+      ${inner}
+    </svg>`;
+  const dualAxes = (inner) => `
+    <svg viewBox="0 0 180 76" fill="none" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+      <path d="M30 22 V66 H84" stroke="#64748b" stroke-width="1.25"/>
+      <path d="M100 22 V66 H154" stroke="#64748b" stroke-width="1.25"/>
+      ${inner}
+    </svg>`;
+  const lbl = (x, y, text, color) => `<text x="${x}" y="${y}" fill="${color}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="7.5" font-weight="700">${text}</text>`;
+
   const icons = {
-    ppc: wrap('<path d="M6 8 Q18 9 21 22" stroke="#2563eb" stroke-width="2.4"/><circle cx="15" cy="14" r="2.2" fill="#16a34a"/>'),
-    utility: wrap('<path d="M5 22 Q13 5 23 12" stroke="#2563eb" stroke-width="2.2"/><path d="M6 10 L22 23" stroke="#dc2626" stroke-width="2"/>'),
-    supply_demand: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#0f172a"/>'),
-    intl_trade: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2"/><line x1="5" y1="18" x2="23" y2="18" stroke="#16a34a" stroke-width="2.2"/>'),
-    production_fn: wrap('<path d="M5 23 C9 21 11 7 17 8 C20 8.5 22 12 23 14" stroke="#2563eb" stroke-width="2.3"/><path d="M5 20 Q12 10 22 23" stroke="#dc2626" stroke-width="1.8"/>'),
-    sr_costs: wrap('<path d="M6 19 Q12 22 22 6" stroke="#dc2626" stroke-width="2.3"/><path d="M7 10 Q14 21 23 13" stroke="#7c3aed" stroke-width="2.1"/>'),
-    lr_costs: wrap('<path d="M6 8 Q14 23 23 8" stroke="#7c3aed" stroke-width="2.5"/>'),
-    perfect_comp: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#2563eb" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#2563eb" stroke-width="2"/><path d="M17 19 Q20 20 24 8" stroke="#dc2626" stroke-width="2"/></svg>',
-    monopoly: wrap('<path d="M6 6 L23 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 6 L15 22" stroke="#0891b2" stroke-width="2"/><path d="M7 19 Q14 18 22 7" stroke="#dc2626" stroke-width="2.2"/>'),
-    natural_monopoly: wrap('<path d="M6 6 L23 21" stroke="#2563eb" stroke-width="2"/><path d="M8 7 Q12 16 23 18" stroke="#7c3aed" stroke-width="2.2"/><line x1="5" y1="20" x2="23" y2="20" stroke="#dc2626" stroke-width="2.2"/>'),
-    monop_comp: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.1"/><path d="M7 11 Q15 22 23 12" stroke="#7c3aed" stroke-width="2.2"/><path d="M8 20 Q15 19 22 7" stroke="#dc2626" stroke-width="2"/>'),
-    game_theory: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#64748b" stroke-width="1.8"/><line x1="14" y1="4" x2="14" y2="24" stroke="#64748b" stroke-width="1.6"/><line x1="4" y1="14" x2="24" y2="14" stroke="#64748b" stroke-width="1.6"/><rect x="15" y="15" width="8" height="8" rx="1.5" fill="rgba(22,163,74,0.28)" stroke="#16a34a" stroke-width="1.5"/></svg>',
-    factor_market: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><path d="M3 6v16h10M15 6v16h10" stroke="#64748b" stroke-width="1.6"/><path d="M4 8 L12 20 M4 20 L12 8" stroke="#0d9488" stroke-width="1.8"/><line x1="16" y1="14" x2="25" y2="14" stroke="#dc2626" stroke-width="2"/><path d="M16 8 L24 20" stroke="#2563eb" stroke-width="2"/></svg>',
-    monopsony: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.1"/><path d="M6 21 L22 12" stroke="#dc2626" stroke-width="2"/><path d="M6 21 L18 6" stroke="#9333ea" stroke-width="2.2"/>'),
-    externalities: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2"/><path d="M6 21 L22 9" stroke="#dc2626" stroke-width="2"/><path d="M6 16 L20 5" stroke="#9333ea" stroke-width="2.2"/>'),
-    lorenz: wrap('<path d="M5 23 L23 5" stroke="#64748b" stroke-width="1.7" stroke-dasharray="3 2"/><path d="M5 23 Q19 22 23 5" stroke="#2563eb" stroke-width="2.3"/><path d="M5 23 Q22 23 23 5" stroke="#dc2626" stroke-width="1.9"/>'),
-    circular_flow: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="9" y="3" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><rect x="9" y="20" width="10" height="5" rx="2" stroke="#2563eb" stroke-width="1.8"/><path d="M9 5.5 C3 6 3 22 9 22.5" stroke="#16a34a" stroke-width="2"/><path d="M19 22.5 C25 22 25 6 19 5.5" stroke="#16a34a" stroke-width="2"/></svg>',
-    business_cycle: wrap('<path d="M5 19 L23 9" stroke="#64748b" stroke-width="1.6" stroke-dasharray="3 2"/><path d="M5 18 Q10 6 14 14 T23 8" stroke="#0d9488" stroke-width="2.4"/>'),
-    adas: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#0f172a" stroke-width="2.2"/><path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.2"/>'),
-    t_account: '<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke-linecap="round"><rect x="4" y="4" width="20" height="20" rx="3" stroke="#0d9488" stroke-width="2"/><line x1="4" y1="10" x2="24" y2="10" stroke="#0d9488" stroke-width="2"/><line x1="14" y1="10" x2="14" y2="24" stroke="#0d9488" stroke-width="2"/></svg>',
-    money_market: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#dc2626" stroke-width="2.3"/><path d="M7 7 Q12 18 22 21" stroke="#2563eb" stroke-width="2.3"/>'),
-    reserve_market: wrap('<path d="M5 8 H10 L16 19 H23" stroke="#2563eb" stroke-width="2.3"/><line x1="19" y1="5" x2="19" y2="23" stroke="#dc2626" stroke-width="2.3"/>'),
-    loanable_funds: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#0d9488"/>'),
-    phillips_curve: wrap('<line x1="14" y1="5" x2="14" y2="23" stroke="#0f172a" stroke-width="2.2"/><path d="M7 6 Q11 19 22 21" stroke="#2563eb" stroke-width="2.3"/>'),
-    agg_prod_fn: wrap('<path d="M5 23 Q10 11 23 8" stroke="#16a34a" stroke-width="2.5"/>'),
-    forex: wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.3"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.3"/><circle cx="14" cy="14" r="2.2" fill="#9333ea"/>')
+    ppc: axes(`
+      <path d="M56 22 Q112 24 124 66 L56 66 Z" fill="rgba(37,99,235,0.08)"/>
+      <path d="M56 22 Q112 24 124 66" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M56 30 Q100 32 110 66" stroke="#94a3b8" stroke-width="1.15" stroke-dasharray="3 2.5"/>
+      <circle cx="97" cy="36" r="2.6" fill="#16a34a" stroke="var(--bg-surface)" stroke-width="1"/>
+      <circle cx="80" cy="49" r="2.2" fill="#d97706"/>
+      ${lbl(114, 34, 'PPC', '#2563eb')}
+    `),
+    utility: axes(`
+      <path d="M56 64 Q86 15 128 34" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M60 28 L124 65" stroke="#dc2626" stroke-width="1.6"/>
+      <line x1="94" y1="24" x2="94" y2="66" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <circle cx="94" cy="24" r="2.4" fill="#2563eb" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(118, 28, 'TU', '#2563eb')}
+      ${lbl(117, 61, 'MU', '#dc2626')}
+    `),
+    supply_demand: axes(`
+      <polygon points="56,22 93,42 56,42" fill="rgba(37,99,235,0.11)"/>
+      <polygon points="56,62 93,42 56,42" fill="rgba(220,38,38,0.10)"/>
+      <line x1="56" y1="42" x2="93" y2="42" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <line x1="93" y1="42" x2="93" y2="66" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <path d="M62 21 L126 61" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M62 61 L126 21" stroke="#dc2626" stroke-width="1.8"/>
+      <circle cx="94" cy="41" r="2.7" fill="var(--curve-lras)" stroke="var(--bg-surface)" stroke-width="1"/>
+      ${lbl(127, 62, 'D', '#2563eb')}
+      ${lbl(127, 23, 'S', '#dc2626')}
+    `),
+    intl_trade: axes(`
+      <polygon points="73,54 83,48 83,54" fill="rgba(217,119,6,0.28)"/>
+      <polygon points="105,48 115,54 105,54" fill="rgba(217,119,6,0.28)"/>
+      <rect x="83" y="48" width="22" height="6" fill="rgba(22,163,74,0.2)"/>
+      <path d="M62 21 L126 61" stroke="#2563eb" stroke-width="1.7"/>
+      <path d="M62 61 L126 21" stroke="#dc2626" stroke-width="1.7"/>
+      <line x1="56" y1="54" x2="130" y2="54" stroke="#16a34a" stroke-width="1.6"/>
+      <line x1="56" y1="48" x2="130" y2="48" stroke="#d97706" stroke-width="1.2" stroke-dasharray="3 2"/>
+      ${lbl(123, 52, 'Pw', '#16a34a')}
+    `),
+    production_fn: axes(`
+      <path d="M56 66 C70 63 78 24 102 24 C114 24 122 32 128 40" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M56 58 Q80 28 118 65" stroke="#dc2626" stroke-width="1.5"/>
+      <path d="M56 62 Q86 42 126 56" stroke="#0891b2" stroke-width="1.3" stroke-dasharray="3 2"/>
+      ${lbl(116, 26, 'TP', '#2563eb')}
+      ${lbl(114, 62, 'MP', '#dc2626')}
+    `),
+    sr_costs: axes(`
+      <path d="M64 56 Q84 62 118 19" stroke="#dc2626" stroke-width="1.8"/>
+      <path d="M64 26 Q92 52 128 34" stroke="#7c3aed" stroke-width="1.7"/>
+      <path d="M66 44 Q94 60 128 48" stroke="#d97706" stroke-width="1.45"/>
+      ${lbl(119, 22, 'MC', '#dc2626')}
+      ${lbl(125, 34, 'ATC', '#7c3aed')}
+      ${lbl(125, 52, 'AVC', '#d97706')}
+    `),
+    lr_costs: axes(`
+      <path d="M60 26 Q95 66 130 26" stroke="#7c3aed" stroke-width="1.9"/>
+      <path d="M64 32 Q76 47 88 38" stroke="#94a3b8" stroke-width="1.15" stroke-dasharray="2.5 2"/>
+      <path d="M82 42 Q95 55 108 42" stroke="#94a3b8" stroke-width="1.15" stroke-dasharray="2.5 2"/>
+      <path d="M102 38 Q114 47 126 32" stroke="#94a3b8" stroke-width="1.15" stroke-dasharray="2.5 2"/>
+      <circle cx="95" cy="46" r="2.4" fill="#7c3aed" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(112, 24, 'LRATC', '#7c3aed')}
+    `),
+    perfect_comp: dualAxes(`
+      <path d="M36 26 L78 60" stroke="#2563eb" stroke-width="1.6"/>
+      <path d="M36 60 L78 26" stroke="#dc2626" stroke-width="1.6"/>
+      <line x1="57" y1="43" x2="152" y2="43" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="3 2"/>
+      <line x1="100" y1="43" x2="152" y2="43" stroke="#2563eb" stroke-width="1.75"/>
+      <path d="M107 58 Q120 62 146 24" stroke="#dc2626" stroke-width="1.65"/>
+      <path d="M107 34 Q126 55 150 40" stroke="#7c3aed" stroke-width="1.45"/>
+      <circle cx="57" cy="43" r="2.2" fill="var(--curve-lras)"/>
+      <circle cx="131" cy="43" r="2.2" fill="var(--curve-lras)"/>
+      ${lbl(36, 20, 'MKT', '#64748b')}
+      ${lbl(106, 20, 'FIRM', '#64748b')}
+    `),
+    monopoly: axes(`
+      <rect x="56" y="34" width="32" height="10" fill="rgba(22,163,74,0.16)"/>
+      <polygon points="88,34 88,50 100,42" fill="rgba(217,119,6,0.24)"/>
+      <path d="M60 19 L128 60" stroke="#2563eb" stroke-width="1.75"/>
+      <path d="M60 19 L98 64" stroke="#0891b2" stroke-width="1.5"/>
+      <path d="M64 56 Q88 55 122 22" stroke="#dc2626" stroke-width="1.75"/>
+      <line x1="88" y1="34" x2="88" y2="66" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <circle cx="88" cy="49" r="2.2" fill="var(--curve-lras)"/>
+      ${lbl(124, 61, 'D', '#2563eb')}
+      ${lbl(99, 63, 'MR', '#0891b2')}
+      ${lbl(121, 24, 'MC', '#dc2626')}
+    `),
+    natural_monopoly: axes(`
+      <path d="M60 19 L128 60" stroke="#2563eb" stroke-width="1.7"/>
+      <path d="M60 19 L96 64" stroke="#0891b2" stroke-width="1.4"/>
+      <path d="M64 23 Q84 44 128 49" stroke="#7c3aed" stroke-width="1.75"/>
+      <line x1="56" y1="56" x2="130" y2="56" stroke="#dc2626" stroke-width="1.7"/>
+      ${lbl(122, 47, 'ATC', '#7c3aed')}
+      ${lbl(123, 54, 'MC', '#dc2626')}
+    `),
+    monop_comp: axes(`
+      <path d="M60 22 L126 60" stroke="#2563eb" stroke-width="1.75"/>
+      <path d="M60 22 L95 64" stroke="#0891b2" stroke-width="1.45"/>
+      <path d="M66 28 Q94 56 128 38" stroke="#7c3aed" stroke-width="1.7"/>
+      <path d="M66 57 Q92 56 122 22" stroke="#dc2626" stroke-width="1.6"/>
+      <circle cx="84" cy="36" r="2.3" fill="#7c3aed" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(122, 36, 'ATC', '#7c3aed')}
+      ${lbl(122, 62, 'D', '#2563eb')}
+    `),
+    game_theory: `
+      <svg viewBox="0 0 180 76" fill="none" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+        <rect x="52" y="18" width="76" height="48" rx="4" fill="rgba(248,250,252,0.7)" stroke="#64748b" stroke-width="1.3"/>
+        <line x1="90" y1="18" x2="90" y2="66" stroke="#64748b" stroke-width="1.2"/>
+        <line x1="52" y1="42" x2="128" y2="42" stroke="#64748b" stroke-width="1.2"/>
+        <rect x="91.5" y="43.5" width="35" height="21" rx="2.5" fill="rgba(22,163,74,0.22)" stroke="#16a34a" stroke-width="1.3"/>
+        ${lbl(63, 33, '8, 8', '#475569')}
+        ${lbl(100, 33, '2, 10', '#475569')}
+        ${lbl(61, 56, '10, 2', '#475569')}
+        ${lbl(101, 56, '4, 4*', '#15803d')}
+      </svg>`,
+    factor_market: dualAxes(`
+      <path d="M36 26 L78 60" stroke="#2563eb" stroke-width="1.6"/>
+      <path d="M36 60 L78 26" stroke="#0d9488" stroke-width="1.6"/>
+      <line x1="57" y1="43" x2="152" y2="43" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="3 2"/>
+      <line x1="100" y1="43" x2="152" y2="43" stroke="#dc2626" stroke-width="1.75"/>
+      <path d="M106 25 L148 61" stroke="#2563eb" stroke-width="1.7"/>
+      <circle cx="127" cy="43" r="2.2" fill="var(--curve-lras)"/>
+      ${lbl(133, 40, 'MFC', '#dc2626')}
+      ${lbl(135, 61, 'MRP', '#2563eb')}
+    `),
+    monopsony: axes(`
+      <path d="M62 22 L126 60" stroke="#2563eb" stroke-width="1.75"/>
+      <path d="M62 60 L126 32" stroke="#dc2626" stroke-width="1.65"/>
+      <path d="M62 60 L108 18" stroke="#9333ea" stroke-width="1.75"/>
+      <line x1="87" y1="37" x2="87" y2="66" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <circle cx="87" cy="37" r="2.3" fill="var(--curve-lras)"/>
+      ${lbl(109, 21, 'MFC', '#9333ea')}
+      ${lbl(125, 34, 'S', '#dc2626')}
+      ${lbl(125, 62, 'MRP', '#2563eb')}
+    `),
+    externalities: axes(`
+      <polygon points="84,35 95,43 84,48" fill="rgba(217,119,6,0.28)"/>
+      <path d="M62 22 L126 60" stroke="#2563eb" stroke-width="1.75"/>
+      <path d="M62 60 L126 26" stroke="#dc2626" stroke-width="1.65"/>
+      <path d="M62 48 L120 17" stroke="#9333ea" stroke-width="1.75"/>
+      <circle cx="84" cy="35" r="2.3" fill="#9333ea" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(119, 20, 'MSC', '#9333ea')}
+      ${lbl(124, 30, 'MPC', '#dc2626')}
+      ${lbl(124, 62, 'MSB', '#2563eb')}
+    `),
+    lorenz: axes(`
+      <path d="M56 66 L128 18" stroke="#64748b" stroke-width="1.35" stroke-dasharray="3 2.5"/>
+      <path d="M56 66 Q112 63 128 18 L56 66 Z" fill="rgba(37,99,235,0.12)"/>
+      <path d="M56 66 Q112 63 128 18" stroke="#2563eb" stroke-width="1.85"/>
+      <path d="M56 66 Q124 65 128 18" stroke="#dc2626" stroke-width="1.45" stroke-dasharray="3 2"/>
+      ${lbl(94, 58, 'Gini', '#2563eb')}
+    `),
+    circular_flow: `
+      <svg viewBox="0 0 180 76" fill="none" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+        <rect x="64" y="13" width="52" height="14" rx="3.5" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="1.35"/>
+        <rect x="64" y="51" width="52" height="14" rx="3.5" fill="rgba(13,148,136,0.12)" stroke="#0d9488" stroke-width="1.35"/>
+        <path d="M64 20 C38 20 38 58 64 58" stroke="#16a34a" stroke-width="1.6"/>
+        <path d="M116 58 C142 58 142 20 116 20" stroke="#2563eb" stroke-width="1.6"/>
+        <path d="M60 55.5 L64.5 58 L60 60.5 M120 17.5 L115.5 20 L120 22.5" stroke="var(--curve-lras)" stroke-width="1.2"/>
+        ${lbl(75, 23, 'FIRMS', '#2563eb')}
+        ${lbl(69, 61, 'HOUSEH', '#0d9488')}
+      </svg>`,
+    business_cycle: axes(`
+      <line x1="58" y1="54" x2="132" y2="24" stroke="#64748b" stroke-width="1.25" stroke-dasharray="3.5 2.5"/>
+      <path d="M58 53 C68 25 78 24 88 43 C98 62 110 56 122 25 C125 19 129 19 132 23" stroke="#0d9488" stroke-width="1.9"/>
+      <circle cx="74" cy="30" r="2.2" fill="#16a34a"/>
+      <circle cx="101" cy="54" r="2.2" fill="#dc2626"/>
+      ${lbl(112, 21, 'Trend', '#64748b')}
+    `),
+    adas: axes(`
+      <line x1="94" y1="17" x2="94" y2="66" stroke="var(--curve-lras)" stroke-width="1.8"/>
+      <path d="M62 22 L126 60" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M62 60 L126 22" stroke="#dc2626" stroke-width="1.8"/>
+      <circle cx="94" cy="41" r="2.6" fill="#0d9488" stroke="var(--bg-surface)" stroke-width="1"/>
+      ${lbl(97, 21, 'LRAS', 'var(--curve-lras)')}
+      ${lbl(124, 24, 'SRAS', '#dc2626')}
+      ${lbl(124, 62, 'AD', '#2563eb')}
+    `),
+    t_account: `
+      <svg viewBox="0 0 180 76" fill="none" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
+        <rect x="46" y="18" width="88" height="48" rx="4" fill="rgba(248,250,252,0.75)" stroke="#0d9488" stroke-width="1.45"/>
+        <line x1="46" y1="32" x2="134" y2="32" stroke="#0d9488" stroke-width="1.45"/>
+        <line x1="90" y1="32" x2="90" y2="66" stroke="#0d9488" stroke-width="1.45"/>
+        ${lbl(55, 28, 'ASSETS', '#0d9488')}
+        ${lbl(97, 28, 'LIAB.', '#0d9488')}
+        <line x1="53" y1="42" x2="83" y2="42" stroke="#94a3b8" stroke-width="1.3"/>
+        <line x1="53" y1="51" x2="78" y2="51" stroke="#94a3b8" stroke-width="1.3"/>
+        <line x1="97" y1="42" x2="127" y2="42" stroke="#94a3b8" stroke-width="1.3"/>
+        <line x1="97" y1="51" x2="121" y2="51" stroke="#94a3b8" stroke-width="1.3"/>
+      </svg>`,
+    money_market: axes(`
+      <line x1="92" y1="18" x2="92" y2="66" stroke="#dc2626" stroke-width="1.85"/>
+      <path d="M65 21 Q82 48 128 58" stroke="#2563eb" stroke-width="1.8"/>
+      <line x1="56" y1="44" x2="92" y2="44" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <circle cx="92" cy="44" r="2.5" fill="var(--curve-lras)" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(95, 22, 'MS', '#dc2626')}
+      ${lbl(121, 56, 'MD', '#2563eb')}
+    `),
+    reserve_market: axes(`
+      <path d="M58 26 H76 L102 52 H130" stroke="#2563eb" stroke-width="1.85"/>
+      <line x1="114" y1="18" x2="114" y2="66" stroke="#dc2626" stroke-width="1.85"/>
+      <circle cx="114" cy="52" r="2.5" fill="#0d9488" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(117, 23, 'SR', '#dc2626')}
+      ${lbl(121, 49, 'DR', '#2563eb')}
+      ${lbl(60, 23, 'DR', '#64748b')}
+    `),
+    loanable_funds: axes(`
+      <line x1="56" y1="41" x2="94" y2="41" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <line x1="94" y1="41" x2="94" y2="66" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <path d="M62 22 L126 60" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M62 60 L126 22" stroke="#dc2626" stroke-width="1.8"/>
+      <circle cx="94" cy="41" r="2.6" fill="#0d9488" stroke="var(--bg-surface)" stroke-width="1"/>
+      ${lbl(123, 24, 'SLF', '#dc2626')}
+      ${lbl(123, 62, 'DLF', '#2563eb')}
+    `),
+    phillips_curve: axes(`
+      <line x1="94" y1="17" x2="94" y2="66" stroke="var(--curve-lras)" stroke-width="1.8"/>
+      <path d="M64 20 Q80 51 128 58" stroke="#2563eb" stroke-width="1.85"/>
+      <circle cx="94" cy="46" r="2.5" fill="#0d9488" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(97, 22, 'LRPC', 'var(--curve-lras)')}
+      ${lbl(116, 55, 'SRPC', '#2563eb')}
+    `),
+    agg_prod_fn: axes(`
+      <path d="M56 66 Q76 30 130 22" stroke="#16a34a" stroke-width="1.9"/>
+      <path d="M56 66 Q80 42 130 35" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 2.5"/>
+      <circle cx="98" cy="30" r="2.4" fill="#16a34a" stroke="var(--bg-surface)" stroke-width="0.9"/>
+      ${lbl(110, 21, 'Y/L', '#16a34a')}
+    `),
+    forex: axes(`
+      <line x1="56" y1="41" x2="94" y2="41" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <line x1="94" y1="41" x2="94" y2="66" stroke="#64748b" stroke-width="1" stroke-dasharray="2.5 2"/>
+      <path d="M62 22 L126 60" stroke="#2563eb" stroke-width="1.8"/>
+      <path d="M62 60 L126 22" stroke="#dc2626" stroke-width="1.8"/>
+      <circle cx="94" cy="41" r="2.6" fill="#9333ea" stroke="var(--bg-surface)" stroke-width="1"/>
+      ${lbl(124, 24, 'S$', '#dc2626')}
+      ${lbl(124, 62, 'D$', '#2563eb')}
+    `)
   };
-  return icons[simId] || wrap('<path d="M6 7 L22 21" stroke="#2563eb" stroke-width="2.2"/><path d="M6 21 L22 7" stroke="#dc2626" stroke-width="2.2"/>');
+  return icons[simId] || axes('<path d="M62 22 L126 60" stroke="#2563eb" stroke-width="1.8"/><path d="M62 60 L126 22" stroke="#dc2626" stroke-width="1.8"/>');
 }
 
 function buildShowcaseCardHtml(m, idx = 0) {
@@ -1542,66 +1759,16 @@ function getFilteredHomeModels() {
   });
 }
 
-function stopCarouselLoop() {
-  if (carouselRafId !== null) {
-    cancelAnimationFrame(carouselRafId);
-    carouselRafId = null;
-  }
-}
-
-function startCarouselLoop() {
-  stopCarouselLoop();
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  carouselLastTs = 0;
-  const speedPxPerSec = 36;
-  const tick = (ts) => {
-    if (elHomeView.classList.contains('hidden')) {
-      carouselRafId = null;
-      return;
-    }
-    if (!carouselLastTs) carouselLastTs = ts;
-    const dt = Math.min(0.05, (ts - carouselLastTs) / 1000);
-    carouselLastTs = ts;
-    if (!carouselPaused && !carouselHovered && !elCarouselViewport.classList.contains('hidden')) {
-      const half = elCarouselTrack.scrollWidth / 2;
-      if (half > 100) {
-        elCarouselViewport.scrollLeft += speedPxPerSec * dt;
-        if (elCarouselViewport.scrollLeft >= half) {
-          elCarouselViewport.scrollLeft -= half;
-        }
-      }
-    }
-    carouselRafId = requestAnimationFrame(tick);
-  };
-  carouselRafId = requestAnimationFrame(tick);
-}
-
 function renderHomeGrid() {
-  const hasSearch = Boolean((elHomeSearch.value || '').trim());
   const items = getFilteredHomeModels();
   elShowcaseCount.textContent = `(${items.length})`;
 
-  const useCarousel = homeViewMode === 'carousel' && !hasSearch && homeCategory === 'all' && items.length > 4;
-  elCarouselViewport.classList.toggle('hidden', !useCarousel);
-  elCarouselControls.classList.toggle('hidden', !useCarousel);
-  if (elShowcasePausePill) elShowcasePausePill.classList.toggle('hidden', !useCarousel);
-  elHomeGrid.classList.toggle('hidden', useCarousel);
-
   if (!items.length) {
-    stopCarouselLoop();
     elHomeGrid.innerHTML = '<div class="cmd-empty" style="grid-column:1/-1">No models match your search. Try "CFM", "AD-AS", "Phillips", "Nash", or "Supply".</div>';
     return;
   }
 
-  if (useCarousel) {
-    const cardsHtml = items.map((m, idx) => buildShowcaseCardHtml(m, idx)).join('');
-    elCarouselTrack.innerHTML = cardsHtml + cardsHtml;
-    elCarouselViewport.scrollLeft = 0;
-    startCarouselLoop();
-  } else {
-    stopCarouselLoop();
-    elHomeGrid.innerHTML = items.map((m, idx) => buildShowcaseCardHtml(m, idx)).join('');
-  }
+  elHomeGrid.innerHTML = items.map((m, idx) => buildShowcaseCardHtml(m, idx)).join('');
 }
 
 // Cycling Hero Typewriter Headline (like AuditMAL's animated prompt)
@@ -1857,7 +2024,6 @@ function showHome() {
 }
 
 function showWorkspace() {
-  stopCarouselLoop();
   elHomeView.classList.add('hidden');
   elWorkspaceView.classList.remove('hidden');
   setTimeout(() => whiteboard.resize(), 40);
@@ -1961,32 +2127,6 @@ document.querySelectorAll('#home-category-bar .cat-pill').forEach((btn) => {
     homeCategory = btn.dataset.category || 'all';
     renderHomeGrid();
   });
-});
-
-document.querySelectorAll('.view-tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.view-tab-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    homeViewMode = btn.dataset.view;
-    renderHomeGrid();
-  });
-});
-
-elCarouselViewport.addEventListener('mouseenter', () => { carouselHovered = true; });
-elCarouselViewport.addEventListener('mouseleave', () => { carouselHovered = false; });
-
-btnCarouselToggle.addEventListener('click', () => {
-  carouselPaused = !carouselPaused;
-  btnCarouselToggle.textContent = carouselPaused ? '▶' : '❚❚';
-  if (elShowcasePausePill) elShowcasePausePill.textContent = carouselPaused ? 'PAUSED' : 'HOVER TO PAUSE';
-});
-
-document.getElementById('btn-carousel-prev').addEventListener('click', () => {
-  elCarouselViewport.scrollBy({ left: -282, behavior: 'smooth' });
-});
-
-document.getElementById('btn-carousel-next').addEventListener('click', () => {
-  elCarouselViewport.scrollBy({ left: 282, behavior: 'smooth' });
 });
 
 // Copy stateful shareable link for active model / Compare Mode / whiteboard

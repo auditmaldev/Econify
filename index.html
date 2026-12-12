@@ -131,7 +131,7 @@
       </div>
     </header>
 
-    <!-- Homepage View: AuditMAL-Inspired Single-Tile Hero + Showcase Carousel -->
+    <!-- Homepage View: Single-Tile Hero + Simulator Grid -->
     <section id="home-view" class="home-view" aria-label="Econify Homepage">
       <canvas id="home-grid-trail" class="home-grid-trail" aria-hidden="true"></canvas>
       <div class="home-inner">
@@ -177,7 +177,7 @@
           </div>
         </div>
 
-        <!-- Bottom Showcase Container (Carousel + Search/Grid View) -->
+        <!-- Bottom Showcase Container (Grid View) -->
         <div class="home-showcase-card">
           <div class="showcase-header">
             <div class="showcase-header-left">
@@ -194,15 +194,6 @@
                 <button class="home-filter-btn" data-filter="micro">AP Micro</button>
                 <button class="home-filter-btn" data-filter="macro">AP Macro</button>
               </div>
-              <div class="home-view-tabs" role="tablist" aria-label="Layout view">
-                <button id="btn-view-carousel" class="view-tab-btn active" data-view="carousel" title="Horizontal Showcase Carousel">Carousel</button>
-                <button id="btn-view-grid" class="view-tab-btn" data-view="grid" title="Show All Models in Grid">All Grid</button>
-              </div>
-              <div id="carousel-controls" class="carousel-controls">
-                <button id="btn-carousel-prev" class="carousel-ctrl-btn" title="Scroll Left" aria-label="Scroll Left">◀</button>
-                <button id="btn-carousel-toggle" class="carousel-ctrl-btn" title="Pause / Resume Auto-Scroll" aria-label="Pause Auto-Scroll">❚❚</button>
-                <button id="btn-carousel-next" class="carousel-ctrl-btn" title="Scroll Right" aria-label="Scroll Right">▶</button>
-              </div>
             </div>
           </div>
 
@@ -215,11 +206,7 @@
             <button type="button" class="cat-pill" data-category="tables">Matrices &amp; Tables</button>
           </div>
 
-          <div id="home-carousel-viewport" class="carousel-viewport">
-            <div id="home-carousel-track" class="carousel-track"></div>
-          </div>
-
-          <div id="home-models-grid" class="home-models-grid hidden"></div>
+          <div id="home-models-grid" class="home-models-grid"></div>
         </div>
 
         <!-- Compact Launch Footer -->
