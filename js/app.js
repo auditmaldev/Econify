@@ -1413,6 +1413,7 @@ btnToolsMenu.addEventListener('click', (e) => {
   const isOpen = !elToolsMenu.classList.contains('hidden');
   elToolsMenu.classList.toggle('hidden', isOpen);
   btnToolsMenu.setAttribute('aria-expanded', String(!isOpen));
+  if (!isOpen) checkInteractiveTourProgress();
 });
 elToolsMenu.addEventListener('click', () => closeToolsMenu());
 document.addEventListener('click', (e) => {
@@ -1523,6 +1524,7 @@ function applyTheme(theme, { persist = true } = {}) {
   if (persist) writeStorage(THEME_STORAGE_KEY, next);
   if (Object.keys(state.simState).length) renderActiveSim();
   whiteboard.render();
+  checkInteractiveTourProgress();
 }
 
 document.getElementById('btn-theme')?.addEventListener('click', () => {
@@ -2749,7 +2751,7 @@ function initHomeGridTrail() {
     if (e.pointerType === 'touch') return;
     if (elHomeView.classList.contains('hidden')) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (e.target && e.target.closest('.home-hero-card, .home-showcase-card, .home-footer, .showcase-card, .home-search-box, input, button, a, h1, h2, p, span')) {
+    if (e.target && e.target.closest('.pro-study-dock, .home-hero-card, .home-showcase-card, .home-footer, .showcase-card, .home-search-box, input, button, a, h1, h2, p, span')) {
       lastPt = null;
       return;
     }
@@ -2871,10 +2873,97 @@ const INTERACTIVE_TOUR_STEPS = [
   }
 ];
 
+const PRO_TOUR_STEPS = [
+  {
+    badge: 'Pro Tour · Welcome',
+    title: 'Welcome to Econify Pro',
+    desc: 'Take a 45-second hands-on walkthrough of your Pro upgrades — pop out the Study Hub dock, launch the AI Econ Tutor, try Gold & Black mode, and explore Pro export tools.',
+    actionLabel: 'Start Pro Tour →',
+    spotlightSelector: null,
+    taskText: null,
+    doneText: null,
+    check: null
+  },
+  {
+    badge: 'Pro Step 1 of 4 · Study Hub Dock',
+    title: 'Pop Out the Study Hub Dock',
+    desc: 'Hover over the gold STUDY HUB bar on the left of your dashboard to peek, then click it to slide open your full Study Hub tile array.',
+    actionLabel: 'Next →',
+    spotlightSelector: '#btn-study-dock-rail',
+    taskText: 'Click the STUDY HUB rail on the left',
+    doneText: 'Study Hub tile array expanded!',
+    onEnter: () => {
+      proStudy.closeStudyHub();
+      if (window.location.hash !== '#home') {
+        history.replaceState(null, '', '#home');
+      }
+      showHome();
+      setStudyDockOpen(false);
+    },
+    check: () => Boolean(elStudyDock?.classList.contains('is-open'))
+  },
+  {
+    badge: 'Pro Step 2 of 4 · AI Tutor & Study Hub',
+    title: 'Launch a Pro Study Tool',
+    desc: 'Click any tile in your Study Hub — chat with the AI Econ Tutor, take a timed 33-question AP Practice Exam, or drill 32 concept & formula flashcards.',
+    actionLabel: 'Next →',
+    spotlightSelector: '#pro-study-dock',
+    taskText: 'Click any Study Hub tile to open it',
+    doneText: 'Pro Study Hub opened!',
+    onEnter: () => {
+      proStudy.closeStudyHub();
+      if (elHomeView?.classList.contains('hidden')) {
+        history.replaceState(null, '', '#home');
+        showHome();
+      }
+      setStudyDockOpen(true);
+    },
+    check: () => {
+      const m = document.getElementById('pro-study-modal');
+      return Boolean(m && !m.classList.contains('hidden'));
+    }
+  },
+  {
+    badge: 'Pro Step 3 of 4 · Gold & Black Theme',
+    title: 'Switch to Gold & Black Mode',
+    desc: 'Econify Pro unlocks a signature Gold & Black color scheme across every graph, dashboard tile, and modal. Click the theme button in the top bar until Gold & Black activates.',
+    actionLabel: 'Next →',
+    spotlightSelector: '#btn-theme',
+    taskText: 'Activate the Gold & Black theme',
+    doneText: 'Gold & Black Pro theme active!',
+    onEnter: () => {
+      proStudy.closeStudyHub();
+    },
+    check: () => document.documentElement.getAttribute('data-theme') === 'gold'
+  },
+  {
+    badge: 'Pro Step 4 of 4 · Pro Graph Tools',
+    title: 'Explore Pro Export & Presentation',
+    desc: 'Open the Tools menu in any simulator to access High-Res SVG, Transparent PNG exports, Custom Graph Labels, and Classroom Presentation Mode.',
+    actionLabel: 'Finish Pro Tour ✓',
+    spotlightSelector: '#btn-tools-menu',
+    taskText: 'Click Tools in the top bar',
+    doneText: 'Pro tools ready to use!',
+    onEnter: () => {
+      proStudy.closeStudyHub();
+      ensureSimInitialized();
+      showWorkspace();
+      setWorkspaceMode('sim');
+      closeToolsMenu();
+    },
+    check: () => Boolean(elToolsMenu && !elToolsMenu.classList.contains('hidden'))
+  }
+];
+
+let activeTourKind = 'free'; // 'free' | 'pro'
 let tourStepIndex = -1;
 let tourStepCompleted = false;
 let tourAdvanceTimer = null;
 let tourSpotlightEl = null;
+
+function getActiveTourSteps() {
+  return activeTourKind === 'pro' ? PRO_TOUR_STEPS : INTERACTIVE_TOUR_STEPS;
+}
 
 function readStorage(key) {
   try { return window.localStorage.getItem(key); } catch { return null; }
@@ -2893,7 +2982,7 @@ function clearTourAdvanceTimer() {
 
 function clearTourSpotlight() {
   if (tourSpotlightEl) {
-    tourSpotlightEl.classList.remove('tour-spotlight');
+    tourSpotlightEl.classList.remove('tour-spotlight', 'is-pro-spotlight');
     tourSpotlightEl = null;
   }
 }
@@ -2904,14 +2993,18 @@ function applyTourSpotlight(selector) {
   const el = document.querySelector(selector);
   if (el) {
     el.classList.add('tour-spotlight');
+    if (activeTourKind === 'pro') el.classList.add('is-pro-spotlight');
     tourSpotlightEl = el;
   }
 }
 
 function renderInteractiveTourCoach() {
-  if (!elTourCoach || tourStepIndex < 0 || tourStepIndex >= INTERACTIVE_TOUR_STEPS.length) return;
-  const step = INTERACTIVE_TOUR_STEPS[tourStepIndex];
+  const steps = getActiveTourSteps();
+  if (!elTourCoach || tourStepIndex < 0 || tourStepIndex >= steps.length) return;
+  const step = steps[tourStepIndex];
+  const isProTour = activeTourKind === 'pro';
 
+  elTourCoach.classList.toggle('is-pro-tour', isProTour);
   if (elTourStepBadge) elTourStepBadge.textContent = step.badge;
   if (elTourTitle) elTourTitle.textContent = step.title;
   if (elTourDesc) elTourDesc.textContent = step.desc;
@@ -2930,7 +3023,7 @@ function renderInteractiveTourCoach() {
 
   if (elTourDots) {
     elTourDots.innerHTML = '';
-    for (let i = 0; i < INTERACTIVE_TOUR_STEPS.length; i++) {
+    for (let i = 0; i < steps.length; i++) {
       const dot = document.createElement('span');
       dot.className = `onb-dot ${i === tourStepIndex ? 'active' : ''}`;
       elTourDots.appendChild(dot);
@@ -2938,7 +3031,9 @@ function renderInteractiveTourCoach() {
   }
 
   if (btnTourAction) btnTourAction.textContent = step.actionLabel;
-  if (btnTourSkip) btnTourSkip.textContent = tourStepIndex === 0 ? 'Skip to Plans' : 'Skip Tour';
+  if (btnTourSkip) {
+    btnTourSkip.textContent = isProTour ? 'End Pro Tour' : (tourStepIndex === 0 ? 'Skip to Plans' : 'Skip Tour');
+  }
 
   elTourCoach.classList.remove('hidden');
 }
@@ -2947,11 +3042,34 @@ function startInteractiveTour(stepIdx = 0) {
   if (!elTourCoach) return;
   clearTourAdvanceTimer();
   closePlansModal(false);
+  activeTourKind = 'free';
 
   const clamped = Math.max(0, Math.min(INTERACTIVE_TOUR_STEPS.length - 1, stepIdx));
   const step = INTERACTIVE_TOUR_STEPS[clamped];
 
   // Keep tourStepIndex paused during onEnter() so setup renders cannot prematurely complete the step
+  tourStepIndex = -1;
+  tourStepCompleted = false;
+  if (typeof step.onEnter === 'function') {
+    step.onEnter();
+  }
+
+  tourStepIndex = clamped;
+  renderInteractiveTourCoach();
+  applyTourSpotlight(step.spotlightSelector);
+}
+
+function startProTour(stepIdx = 0) {
+  if (!elTourCoach) return;
+  if (!requireProFeature('Interactive Pro Tour')) return;
+  clearTourAdvanceTimer();
+  closePlansModal(false);
+  closeProWelcomeModal();
+  activeTourKind = 'pro';
+
+  const clamped = Math.max(0, Math.min(PRO_TOUR_STEPS.length - 1, stepIdx));
+  const step = PRO_TOUR_STEPS[clamped];
+
   tourStepIndex = -1;
   tourStepCompleted = false;
   if (typeof step.onEnter === 'function') {
@@ -2969,12 +3087,16 @@ function dismissInteractiveTour(markSeen = true) {
   tourStepIndex = -1;
   tourStepCompleted = false;
   if (markSeen) writeStorage(ONB_STORAGE_KEY, '1');
-  if (elTourCoach) elTourCoach.classList.add('hidden');
+  if (elTourCoach) {
+    elTourCoach.classList.add('hidden');
+    elTourCoach.classList.remove('is-pro-tour');
+  }
 }
 
 function checkInteractiveTourProgress() {
-  if (tourStepIndex < 1 || tourStepIndex >= INTERACTIVE_TOUR_STEPS.length || tourStepCompleted) return;
-  const step = INTERACTIVE_TOUR_STEPS[tourStepIndex];
+  const steps = getActiveTourSteps();
+  if (tourStepIndex < 1 || tourStepIndex >= steps.length || tourStepCompleted) return;
+  const step = steps[tourStepIndex];
   if (typeof step.check !== 'function' || !step.check()) return;
 
   tourStepCompleted = true;
@@ -2982,11 +3104,16 @@ function checkInteractiveTourProgress() {
   clearTourAdvanceTimer();
 
   const nextIdx = tourStepIndex + 1;
+  const kind = activeTourKind;
   tourAdvanceTimer = setTimeout(() => {
     tourAdvanceTimer = null;
     if (tourStepIndex < 0) return;
-    if (nextIdx < INTERACTIVE_TOUR_STEPS.length) {
-      startInteractiveTour(nextIdx);
+    if (nextIdx < steps.length) {
+      if (kind === 'pro') startProTour(nextIdx);
+      else startInteractiveTour(nextIdx);
+    } else if (kind === 'pro') {
+      dismissInteractiveTour(false);
+      showToast('Pro Tour complete! Enjoy Econify Pro.');
     } else {
       dismissInteractiveTour(false);
       openPlansModal();
@@ -3178,15 +3305,26 @@ document.querySelectorAll('.billing-opt').forEach((btn) => {
 btnTourAction?.addEventListener('click', () => {
   if (tourStepIndex < 0) return;
   clearTourAdvanceTimer();
+  const steps = getActiveTourSteps();
   const nextIdx = tourStepIndex + 1;
-  if (nextIdx < INTERACTIVE_TOUR_STEPS.length) {
-    startInteractiveTour(nextIdx);
+  if (nextIdx < steps.length) {
+    if (activeTourKind === 'pro') startProTour(nextIdx);
+    else startInteractiveTour(nextIdx);
+  } else if (activeTourKind === 'pro') {
+    dismissInteractiveTour(false);
+    showToast('Pro Tour complete! Enjoy Econify Pro.');
   } else {
     openPlansModal();
   }
 });
 
-btnTourSkip?.addEventListener('click', () => openPlansModal());
+btnTourSkip?.addEventListener('click', () => {
+  if (activeTourKind === 'pro') {
+    dismissInteractiveTour(false);
+  } else {
+    openPlansModal();
+  }
+});
 document.getElementById('btn-close-tour')?.addEventListener('click', () => dismissInteractiveTour(true));
 
 document.getElementById('btn-close-onb')?.addEventListener('click', () => closePlansModal(true));
@@ -3378,6 +3516,10 @@ document.getElementById('btn-pro-welcome-gold')?.addEventListener('click', () =>
   closeProWelcomeModal();
   showToast('Gold & Black Pro theme activated!');
 });
+document.getElementById('btn-pro-welcome-tour')?.addEventListener('click', () => {
+  closeProWelcomeModal();
+  startProTour(0);
+});
 elProWelcomeModal?.addEventListener('click', (e) => {
   if (e.target === elProWelcomeModal) closeProWelcomeModal();
 });
@@ -3432,6 +3574,12 @@ function renderAccountUI(authState) {
   if (btnBilling) {
     btnBilling.classList.toggle('hidden', !isPro);
   }
+  const btnAccountProTour = document.getElementById('btn-account-pro-tour');
+  if (btnAccountProTour) {
+    btnAccountProTour.classList.toggle('hidden', !isPro);
+  }
+  if (!isPro) setStudyDockOpen(false);
+  updateDockFlashcardCount();
 
   if (!signedIn) {
     closeAccountMenu();
@@ -3628,6 +3776,9 @@ document.addEventListener('click', (e) => {
 
 document.getElementById('btn-account-saved')?.addEventListener('click', () => openSavedGraphsModal(false));
 document.getElementById('btn-account-plans')?.addEventListener('click', () => openPlansModal());
+document.getElementById('btn-account-pro-tour')?.addEventListener('click', () => {
+  startProTour(0);
+});
 document.getElementById('btn-account-billing')?.addEventListener('click', () => {
   openBillingPortal({ fromModal: false });
 });
@@ -3824,10 +3975,60 @@ const proStudy = initProStudy({
   showToast
 });
 
-document.getElementById('btn-pro-study')?.addEventListener('click', () => {
-  proStudy.openStudyHub('tutor');
+const elStudyDock = document.getElementById('pro-study-dock');
+const btnStudyDockRail = document.getElementById('btn-study-dock-rail');
+const btnStudyDockClose = document.getElementById('btn-study-dock-close');
+
+function setStudyDockOpen(open) {
+  if (!elStudyDock) return;
+  const next = Boolean(open && isProUser());
+  elStudyDock.classList.toggle('is-open', next);
+  if (btnStudyDockRail) btnStudyDockRail.setAttribute('aria-expanded', String(next));
+  if (next) checkInteractiveTourProgress();
+}
+
+function updateDockFlashcardCount() {
+  const el = document.getElementById('dock-cards-mastery');
+  if (!el) return;
+  try {
+    const raw = window.localStorage.getItem('econify_pro_flashcards_v1');
+    const parsed = raw ? JSON.parse(raw) : [];
+    const count = Array.isArray(parsed) ? parsed.length : 0;
+    el.textContent = `${count} / 32 mastered`;
+  } catch {
+    el.textContent = '0 / 32 mastered';
+  }
+}
+
+btnStudyDockRail?.addEventListener('click', () => {
+  if (!elStudyDock) return;
+  setStudyDockOpen(!elStudyDock.classList.contains('is-open'));
+});
+btnStudyDockClose?.addEventListener('click', () => setStudyDockOpen(false));
+
+document.querySelectorAll('[data-dock-study-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.dockStudyTab || 'tutor';
+    proStudy.openStudyHub(tab);
+    checkInteractiveTourProgress();
+  });
 });
 
+document.getElementById('btn-dock-pro-tour')?.addEventListener('click', () => {
+  startProTour(0);
+});
+
+document.getElementById('btn-pro-study')?.addEventListener('click', () => {
+  proStudy.openStudyHub('tutor');
+  checkInteractiveTourProgress();
+});
+
+document.getElementById('btn-close-pro-study')?.addEventListener('click', updateDockFlashcardCount);
+document.getElementById('pro-study-modal')?.addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) updateDockFlashcardCount();
+});
+
+updateDockFlashcardCount();
 initHomeGridTrail();
 
 // Check if returning from a completed Stripe Checkout (?upgraded=1)
