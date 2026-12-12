@@ -340,6 +340,49 @@ export async function signOut() {
   }
 }
 
+export async function verifyEmailCode({ email, otp }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanOtp = String(otp || '').trim().replace(/\s+/g, '');
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Enter the email address you signed up with.');
+  }
+  if (!cleanOtp || cleanOtp.length < 4) {
+    throw new Error('Enter the verification code sent to your email.');
+  }
+
+  const { data, headerJwt } = await authFetch('/email-otp/verify-email', {
+    method: 'POST',
+    body: {
+      email: cleanEmail,
+      otp: cleanOtp
+    }
+  });
+
+  if (data?.user) {
+    setAuthSession(data.user, headerJwt);
+  }
+  const jwt = await getValidJwt(true);
+  if (currentUser && jwt) {
+    await fetchProfile();
+    return { verified: true, signedIn: true, user: currentUser };
+  }
+  return { verified: true, signedIn: false, user: data?.user || null };
+}
+
+export async function resendVerificationCode(email) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Enter your email address first.');
+  }
+  await authFetch('/email-otp/send-verification-otp', {
+    method: 'POST',
+    body: {
+      email: cleanEmail,
+      type: 'email-verification'
+    }
+  });
+}
+
 export async function sendPasswordReset(email) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {

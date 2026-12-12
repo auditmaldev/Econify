@@ -11,6 +11,8 @@ import {
   signIn,
   signUp,
   signOut,
+  verifyEmailCode,
+  resendVerificationCode,
   sendPasswordReset,
   updatePassword,
   markProfileOnboardingDone,
@@ -2923,8 +2925,11 @@ const elAuthEmail = document.getElementById('auth-email');
 const elAuthPasswordWrap = document.getElementById('auth-password-wrap');
 const elAuthPasswordLabel = document.getElementById('auth-password-label');
 const elAuthPassword = document.getElementById('auth-password');
+const elAuthOtpWrap = document.getElementById('auth-otp-wrap');
+const elAuthOtp = document.getElementById('auth-otp');
 const btnAuthSubmit = document.getElementById('btn-auth-submit');
 const btnAuthForgot = document.getElementById('btn-auth-forgot');
+const btnAuthResend = document.getElementById('btn-auth-resend');
 const btnAuthBackSignin = document.getElementById('btn-auth-back-signin');
 
 const elSavedGraphsModal = document.getElementById('saved-graphs-modal');
@@ -2934,8 +2939,9 @@ const btnSaveGraphSubmit = document.getElementById('btn-save-graph-submit');
 const elSavedGraphsStatus = document.getElementById('saved-graphs-status');
 const elSavedGraphsList = document.getElementById('saved-graphs-list');
 
-let authMode = 'signin'; // 'signin' | 'signup' | 'forgot' | 'recovery'
+let authMode = 'signin'; // 'signin' | 'signup' | 'verify' | 'forgot' | 'recovery'
 let openSavedAfterAuth = false;
+let pendingVerifyPassword = '';
 let cachedSavedGraphs = [];
 
 function closeAccountMenu() {
@@ -2960,10 +2966,11 @@ function setAuthMode(mode) {
 
   const isSignIn = mode === 'signin';
   const isSignUp = mode === 'signup';
+  const isVerify = mode === 'verify';
   const isForgot = mode === 'forgot';
   const isRecovery = mode === 'recovery';
 
-  if (elAuthTabs) elAuthTabs.classList.toggle('hidden', isForgot || isRecovery);
+  if (elAuthTabs) elAuthTabs.classList.toggle('hidden', isVerify || isForgot || isRecovery);
   document.querySelectorAll('#auth-tabs .auth-tab').forEach((tab) => {
     const active = tab.dataset.authMode === mode;
     tab.classList.toggle('active', active);
@@ -2972,35 +2979,45 @@ function setAuthMode(mode) {
 
   if (elAuthNameWrap) elAuthNameWrap.classList.toggle('hidden', !isSignUp);
   if (elAuthEmailWrap) elAuthEmailWrap.classList.toggle('hidden', isRecovery);
-  if (elAuthPasswordWrap) elAuthPasswordWrap.classList.toggle('hidden', isForgot);
+  if (elAuthPasswordWrap) elAuthPasswordWrap.classList.toggle('hidden', isForgot || isVerify);
+  if (elAuthOtpWrap) elAuthOtpWrap.classList.toggle('hidden', !isVerify);
   if (btnAuthForgot) btnAuthForgot.classList.toggle('hidden', !isSignIn);
-  if (btnAuthBackSignin) btnAuthBackSignin.classList.toggle('hidden', !isForgot);
+  if (btnAuthResend) btnAuthResend.classList.toggle('hidden', !isVerify);
+  if (btnAuthBackSignin) btnAuthBackSignin.classList.toggle('hidden', !isForgot && !isVerify);
 
   if (elAuthPasswordLabel) {
     elAuthPasswordLabel.textContent = isRecovery ? 'New Password' : 'Password';
   }
-  if (elAuthPassword) {
+  if (elAuthPassword && !isVerify) {
     elAuthPassword.autocomplete = isSignIn ? 'current-password' : 'new-password';
     elAuthPassword.value = '';
+  }
+  if (elAuthOtp && isVerify) {
+    elAuthOtp.value = '';
+    setTimeout(() => elAuthOtp.focus(), 30);
   }
 
   if (elAuthModalTitle) {
     elAuthModalTitle.textContent = isSignUp
       ? 'Create Your Econify Account'
-      : isForgot
-        ? 'Reset Your Password'
-        : isRecovery
-          ? 'Set a New Password'
-          : 'Sign In to Econify';
+      : isVerify
+        ? 'Verify Your Email'
+        : isForgot
+          ? 'Reset Your Password'
+          : isRecovery
+            ? 'Set a New Password'
+            : 'Sign In to Econify';
   }
   if (btnAuthSubmit) {
     btnAuthSubmit.textContent = isSignUp
       ? 'Create Free Account'
-      : isForgot
-        ? 'Send Reset Email'
-        : isRecovery
-          ? 'Update Password'
-          : 'Sign In';
+      : isVerify
+        ? 'Verify & Sign In'
+        : isForgot
+          ? 'Send Reset Email'
+          : isRecovery
+            ? 'Update Password'
+            : 'Sign In';
   }
 }
 
@@ -3229,7 +3246,22 @@ document.querySelectorAll('#auth-tabs .auth-tab').forEach((tab) => {
   tab.addEventListener('click', () => setAuthMode(tab.dataset.authMode || 'signin'));
 });
 btnAuthForgot?.addEventListener('click', () => setAuthMode('forgot'));
-btnAuthBackSignin?.addEventListener('click', () => setAuthMode('signin'));
+btnAuthBackSignin?.addEventListener('click', () => {
+  pendingVerifyPassword = '';
+  setAuthMode('signin');
+});
+btnAuthResend?.addEventListener('click', async () => {
+  setAuthAlerts();
+  btnAuthResend.disabled = true;
+  try {
+    await resendVerificationCode(elAuthEmail.value);
+    setAuthAlerts({ success: 'New verification code sent! Check your inbox.' });
+  } catch (err) {
+    setAuthAlerts({ error: err.message || 'Could not resend code.' });
+  } finally {
+    btnAuthResend.disabled = false;
+  }
+});
 
 elAuthForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -3238,25 +3270,51 @@ elAuthForm?.addEventListener('submit', async (e) => {
 
   try {
     if (authMode === 'signin') {
-      await signIn({ email: elAuthEmail.value, password: elAuthPassword.value });
+      const pw = elAuthPassword.value;
+      try {
+        await signIn({ email: elAuthEmail.value, password: pw });
+      } catch (err) {
+        const msg = String(err?.message || '').toLowerCase();
+        if (msg.includes('verif')) {
+          pendingVerifyPassword = pw;
+          setAuthMode('verify');
+          setAuthAlerts({ success: 'Enter the verification code sent to your email (or click Resend code).' });
+          return;
+        }
+        throw err;
+      }
       const shouldOpenSaved = openSavedAfterAuth;
       closeAuthModal();
       showToast('Signed in to Econify!');
       if (shouldOpenSaved) openSavedGraphsModal(false);
     } else if (authMode === 'signup') {
+      const pw = elAuthPassword.value;
       const res = await signUp({
         email: elAuthEmail.value,
-        password: elAuthPassword.value,
+        password: pw,
         displayName: elAuthDisplayName.value
       });
       if (res.needsConfirmation) {
-        setAuthAlerts({ success: 'Account created! Check your email inbox to confirm your address, then sign in.' });
+        pendingVerifyPassword = pw;
+        setAuthMode('verify');
+        setAuthAlerts({ success: 'Account created! Enter the verification code sent to your email.' });
       } else {
+        pendingVerifyPassword = '';
         const shouldOpenSaved = openSavedAfterAuth;
         closeAuthModal();
         showToast('Welcome to Econify!');
         if (shouldOpenSaved) openSavedGraphsModal(false);
       }
+    } else if (authMode === 'verify') {
+      const res = await verifyEmailCode({ email: elAuthEmail.value, otp: elAuthOtp?.value || '' });
+      if (!res.signedIn && pendingVerifyPassword) {
+        await signIn({ email: elAuthEmail.value, password: pendingVerifyPassword });
+      }
+      pendingVerifyPassword = '';
+      const shouldOpenSaved = openSavedAfterAuth;
+      closeAuthModal();
+      showToast('Email verified — welcome to Econify!');
+      if (shouldOpenSaved) openSavedGraphsModal(false);
     } else if (authMode === 'forgot') {
       await sendPasswordReset(elAuthEmail.value);
       setAuthAlerts({ success: 'Password reset link sent! Check your email inbox.' });

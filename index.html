@@ -574,10 +574,16 @@
             <input id="auth-password" type="password" minlength="8" autocomplete="current-password" placeholder="At least 8 characters" />
           </label>
 
+          <label id="auth-otp-wrap" class="auth-field hidden">
+            <span>Verification Code</span>
+            <input id="auth-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="Enter 6-digit code from your email" />
+          </label>
+
           <button id="btn-auth-submit" class="primary-btn auth-submit-btn" type="submit">Sign In</button>
 
           <div class="auth-sub-actions">
             <button type="button" id="btn-auth-forgot" class="auth-link-btn">Forgot password?</button>
+            <button type="button" id="btn-auth-resend" class="auth-link-btn hidden">Resend code</button>
             <button type="button" id="btn-auth-back-signin" class="auth-link-btn hidden">← Back to Sign In</button>
           </div>
         </form>
