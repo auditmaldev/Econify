@@ -90,18 +90,23 @@ export class WhiteboardEngine {
 
   _getPos(e) {
     const rect = this.canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    return { x: clientX - rect.left, y: clientY - rect.top };
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
   _bindEvents() {
+    let activePointerId = null;
+
     const start = (e) => {
       if (this.mode === 'sim') return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (activePointerId !== null) return;
       e.preventDefault();
+      activePointerId = e.pointerId;
+      try { this.canvas.setPointerCapture(activePointerId); } catch (_) {}
       const pos = this._getPos(e);
 
       if (this.tool === 'text') {
+        activePointerId = null;
         this._openTextInput(pos.x, pos.y);
         return;
       }
@@ -118,7 +123,7 @@ export class WhiteboardEngine {
     };
 
     const move = (e) => {
-      if (!this.isDrawing || !this.currentStroke) return;
+      if (!this.isDrawing || !this.currentStroke || e.pointerId !== activePointerId) return;
       e.preventDefault();
       const pos = this._getPos(e);
       if (this.tool === 'pen' || this.tool === 'highlighter' || this.tool === 'eraser') {
@@ -129,7 +134,9 @@ export class WhiteboardEngine {
       this.render(this.currentStroke);
     };
 
-    const end = () => {
+    const end = (e) => {
+      if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+      activePointerId = null;
       if (!this.isDrawing || !this.currentStroke) return;
       const key = this._activeKey();
       this.strokes[key].push(this.currentStroke);
@@ -139,14 +146,13 @@ export class WhiteboardEngine {
       this.render();
     };
 
-    this.canvas.addEventListener('mousedown', start);
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', end);
-
-    this.canvas.addEventListener('touchstart', start, { passive: false });
-    window.addEventListener('touchmove', move, { passive: false });
-    window.addEventListener('touchend', end);
-    window.addEventListener('touchcancel', end);
+    this.canvas.addEventListener('pointerdown', start);
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    this.canvas.addEventListener('contextmenu', (e) => {
+      if (this.mode !== 'sim') e.preventDefault();
+    });
 
     this.textInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {

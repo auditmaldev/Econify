@@ -2,7 +2,7 @@ import { CURRICULUM } from './curriculum.js';
 import { MICRO_SIMS } from './simulators/microSims.js';
 import { MACRO_SIMS } from './simulators/macroSims.js';
 import { WhiteboardEngine } from './whiteboard.js';
-import { escapeHtml, setAxisScaleOverrides, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
+import { escapeHtml, setAxisScaleOverrides, setAxisPanHandler, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
 
@@ -504,6 +504,22 @@ function ensureComparePaneShell() {
   return { paneAEl, paneBEl };
 }
 
+function makeAxisPanHandler(paneKey) {
+  return (panelIdx, nextBounds, isFinal) => {
+    const p = getPane(paneKey);
+    if (!p) return;
+    if (nextBounds) {
+      if (!p.axisScale[panelIdx]) p.axisScale[panelIdx] = {};
+      Object.assign(p.axisScale[panelIdx], nextBounds);
+      delete p.axisScale[panelIdx].tickStepX;
+      delete p.axisScale[panelIdx].tickStepY;
+      renderActiveSim(true);
+    } else if (isFinal) {
+      renderAxisScalePanel();
+    }
+  };
+}
+
 function renderActiveSim(skipScalePanelRebuild = false) {
   let metrics = [];
 
@@ -513,6 +529,7 @@ function renderActiveSim(skipScalePanelRebuild = false) {
     if (!sim) return;
     resetLastPanelsMeta();
     setAxisScaleOverrides(state.axisScale);
+    setAxisPanHandler(makeAxisPanHandler('A'));
     metrics = sim.render(elSimContainer, state.simState, state.customLabels, setSimState) || [];
     focusedPanelsMeta = [...getLastPanelsMeta()];
   } else {
@@ -533,6 +550,7 @@ function renderActiveSim(skipScalePanelRebuild = false) {
       const bodyEl = paneEl.querySelector('.compare-pane-body');
       resetLastPanelsMeta();
       setAxisScaleOverrides(pane.axisScale);
+      setAxisPanHandler(makeAxisPanHandler(key));
       const paneMetrics = sim.render(bodyEl, pane.simState, pane.customLabels, (patch) => setSimStateForPane(key, patch)) || [];
       if (state.activePane === key) {
         focusedPanelsMeta = [...getLastPanelsMeta()];
@@ -1012,9 +1030,9 @@ if (btnCompareMode) btnCompareMode.addEventListener('click', () => toggleCompare
 if (btnMenuCompare) btnMenuCompare.addEventListener('click', () => toggleCompareMode());
 if (btnStageDownloadPng) btnStageDownloadPng.addEventListener('click', downloadCurrentPNG);
 
-// Edit Labels Modal & Edit Axis Scaling Shortcut
-document.getElementById('btn-edit-labels').addEventListener('click', openLabelModal);
-document.getElementById('btn-edit-scale').addEventListener('click', () => {
+// Edit Labels Modal & Optional Axis Scaling Shortcut
+document.getElementById('btn-edit-labels')?.addEventListener('click', openLabelModal);
+document.getElementById('btn-edit-scale')?.addEventListener('click', () => {
   ensureSimInitialized();
   if (!elHomeView.classList.contains('hidden')) {
     showWorkspace();
@@ -1055,8 +1073,8 @@ document.getElementById('btn-apply-labels').addEventListener('click', () => {
   renderActiveSim();
 });
 
-// Export PNG (Tools dropdown)
-document.getElementById('btn-export-png').addEventListener('click', downloadCurrentPNG);
+// Export PNG (Optional Tools dropdown alias)
+document.getElementById('btn-export-png')?.addEventListener('click', downloadCurrentPNG);
 
 // Presentation Mode
 const btnExitPresent = document.getElementById('btn-exit-present');
@@ -1464,7 +1482,7 @@ function renderHomeGrid() {
   const useCarousel = homeViewMode === 'carousel' && !hasSearch && items.length > 0;
   elCarouselViewport.classList.toggle('hidden', !useCarousel);
   elCarouselControls.classList.toggle('hidden', !useCarousel);
-  elShowcasePausePill.classList.toggle('hidden', !useCarousel);
+  if (elShowcasePausePill) elShowcasePausePill.classList.toggle('hidden', !useCarousel);
   elHomeGrid.classList.toggle('hidden', useCarousel);
 
   if (!items.length) {
@@ -1626,7 +1644,7 @@ elCarouselViewport.addEventListener('mouseleave', () => { carouselHovered = fals
 btnCarouselToggle.addEventListener('click', () => {
   carouselPaused = !carouselPaused;
   btnCarouselToggle.textContent = carouselPaused ? '▶' : '❚❚';
-  elShowcasePausePill.textContent = carouselPaused ? 'PAUSED' : 'HOVER TO PAUSE';
+  if (elShowcasePausePill) elShowcasePausePill.textContent = carouselPaused ? 'PAUSED' : 'HOVER TO PAUSE';
 });
 
 document.getElementById('btn-carousel-prev').addEventListener('click', () => {
@@ -1677,7 +1695,7 @@ function initHomeGridTrail() {
   const resize = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = canvas.clientWidth || window.innerWidth;
-    height = canvas.clientHeight || Math.max(0, window.innerHeight - 54);
+    height = canvas.clientHeight || Math.max(0, window.innerHeight - 46);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
