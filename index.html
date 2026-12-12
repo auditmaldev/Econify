@@ -144,7 +144,7 @@
             </button>
             <button id="btn-account-billing" class="dropdown-item hidden" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-              <span>Manage Billing</span>
+              <span>Manage / Cancel Subscription</span>
             </button>
             <div class="dropdown-divider"></div>
             <button id="btn-sign-out" class="dropdown-item dropdown-danger" role="menuitem">
@@ -513,55 +513,77 @@
     <!-- Modal: Free vs. Premium (Pro) Plan Screen -->
     <div id="onboarding-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
       <div class="modal-card onb-modal-card">
-        <div class="onb-top">
-          <div class="onb-brand-row">
-            <img src="favicon.svg" alt="" width="24" height="24" class="onb-logo" aria-hidden="true" />
-            <span class="onb-step-badge">Choose Your Plan</span>
+        <div class="onb-hero-band">
+          <div class="onb-top">
+            <div class="onb-brand-row">
+              <img id="onb-plan-logo" src="favicon.svg" alt="" width="24" height="24" class="onb-logo" aria-hidden="true" />
+              <span class="onb-step-badge">Econify Plans · AP Micro &amp; Macro</span>
+            </div>
+            <button id="btn-close-onb" class="icon-btn onb-close-btn" type="button" aria-label="Close plan picker">✕</button>
           </div>
-          <button id="btn-close-onb" class="icon-btn" type="button" aria-label="Close plan picker">✕</button>
+          <div class="onb-plan-header">
+            <h2 id="plan-modal-title" class="onb-title">Upgrade Your AP Economics Studio</h2>
+            <p class="onb-desc">All 26 AP Micro &amp; Macro simulators and AP Practice Mode stay free forever. Go Pro for unlimited cloud saves, vector exports, custom labels, Presentation Mode, and the Gold &amp; Black theme.</p>
+          </div>
         </div>
 
-        <div id="onb-plan-stage" class="onb-stage">
-          <div class="onb-plan-header">
-            <h2 id="plan-modal-title" class="onb-title">Choose Your Econify Plan</h2>
-            <p class="onb-desc">All 26 AP Micro &amp; Macro simulators and AP Practice Mode are free. Upgrade to Econify Pro for unlimited cloud saves, vector exports, custom labels, and Presentation Mode.</p>
-          </div>
+        <div id="onb-plan-stage" class="onb-stage onb-body-wrap">
           <div class="plan-grid">
-            <div class="plan-card">
+            <div class="plan-card" style="--card-i: 0">
               <div class="plan-head">
-                <span class="plan-name">Free</span>
+                <span class="plan-eyebrow">Students &amp; Self-Study</span>
+                <div class="plan-title-row">
+                  <span class="plan-name">Free</span>
+                </div>
                 <span class="plan-price">CA$0 <small>/ forever</small></span>
               </div>
-              <p class="plan-tagline">Everything you need for AP Micro &amp; Macro class and exam prep.</p>
+              <p class="plan-tagline">Everything you need for AP Micro &amp; Macro class, homework, and exam prep.</p>
+              <div class="plan-divider"></div>
               <ul class="plan-features">
-                <li>All 26 AP Micro &amp; Macro simulators + AP Practice Mode</li>
-                <li>Draggable curves, axis scaling &amp; smart-board pen</li>
-                <li>Side-by-Side Compare &amp; standard PNG exports</li>
-                <li>Up to 3 cloud-saved graphs &amp; synced practice progress</li>
+                <li><svg class="plan-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>All 26 AP Micro &amp; Macro simulators + AP Practice Mode</span></li>
+                <li><svg class="plan-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Draggable curves, axis scaling &amp; smart-board pen</span></li>
+                <li><svg class="plan-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Side-by-Side Compare &amp; standard PNG exports</span></li>
+                <li><svg class="plan-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Up to 3 cloud-saved graphs &amp; synced practice progress</span></li>
               </ul>
-              <button type="button" id="btn-choose-free" class="primary-btn plan-cta">Continue with Free</button>
+              <button type="button" id="btn-choose-free" class="tool-btn plan-free-btn plan-cta">Continue with Free</button>
             </div>
 
-            <div class="plan-card is-pro">
+            <div class="plan-card is-pro" style="--card-i: 1">
               <div class="plan-head">
-                <span class="plan-name">Econify Pro <span id="pro-plan-status-pill" class="plan-pill">Save 25% Yearly</span></span>
-                <div class="billing-toggle" role="tablist" aria-label="Billing interval">
-                  <button type="button" class="billing-opt active" data-billing-interval="monthly" role="tab" aria-selected="true">Monthly</button>
-                  <button type="button" class="billing-opt" data-billing-interval="yearly" role="tab" aria-selected="false">Yearly · −25%</button>
+                <div class="plan-eyebrow-row">
+                  <span class="plan-eyebrow is-pro">Teachers &amp; Power Users</span>
+                  <span id="pro-plan-status-pill" class="plan-pill">Save 25% Yearly</span>
+                </div>
+                <div class="plan-title-row">
+                  <span class="plan-name">Econify Pro</span>
+                  <div class="billing-toggle" role="tablist" aria-label="Billing interval">
+                    <button type="button" class="billing-opt active" data-billing-interval="monthly" role="tab" aria-selected="true">Monthly</button>
+                    <button type="button" class="billing-opt" data-billing-interval="yearly" role="tab" aria-selected="false">Yearly · −25%</button>
+                  </div>
                 </div>
                 <span id="pro-plan-price" class="plan-price">CA$4.99 <small>/ month</small></span>
               </div>
-              <p class="plan-tagline">Built for AP teachers, tutors, and power students who present &amp; publish graphs.</p>
+              <p class="plan-tagline">Built for AP teachers, tutors, and students who present, customize, and publish crisp graphs.</p>
+              <div class="plan-divider"></div>
               <ul class="plan-features">
-                <li><strong>Unlimited</strong> cloud-saved graphs (vs. 3 on Free)</li>
-                <li><strong>High-res SVG &amp; transparent PNG</strong> exports for slides &amp; exams</li>
-                <li><strong>Custom graph labels</strong> for tailored FRQs &amp; worksheets</li>
-                <li><strong>Presentation Mode</strong> for distraction-free classroom projection</li>
-                <li><strong>Gold &amp; Black custom theme</strong>, gold Pro logo &amp; header badge</li>
+                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Unlimited</strong> cloud-saved graphs (vs. 3 on Free)</span></li>
+                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>High-res SVG &amp; transparent PNG</strong> exports for slides &amp; exams</span></li>
+                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Custom graph labels</strong> for tailored FRQs &amp; worksheets</span></li>
+                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Presentation Mode</strong> for distraction-free classroom projection</span></li>
+                <li><svg class="plan-check is-pro" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span><strong>Gold &amp; Black custom theme</strong>, gold Pro logo &amp; header badge</span></li>
               </ul>
-              <button type="button" id="btn-choose-pro" class="plan-pro-btn plan-cta">Upgrade to Pro — CA$4.99/mo</button>
+              <button type="button" id="btn-choose-pro" class="plan-pro-btn plan-cta">Upgrade to Pro — CA$4.99/mo ↗</button>
             </div>
           </div>
+
+          <div class="plan-trust-bar">
+            <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Opens securely in a new Stripe tab</span>
+            <span class="plan-trust-dot" aria-hidden="true">·</span>
+            <span>Cancel or switch anytime</span>
+            <span class="plan-trust-dot" aria-hidden="true">·</span>
+            <span>Instant unlock on return</span>
+          </div>
+
           <div id="onb-pro-notice" class="onb-pro-notice hidden">
             <strong id="onb-pro-notice-title">Stripe checkout links not configured yet.</strong>
             <span id="onb-pro-notice-text">Add your Stripe Payment Link URLs in <code>js/billingConfig.js</code> to activate live checkout.</span>

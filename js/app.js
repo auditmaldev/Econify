@@ -2989,8 +2989,44 @@ function checkInteractiveTourProgress() {
 
 let selectedBillingInterval = 'monthly'; // 'monthly' | 'yearly'
 let openCheckoutAfterAuth = false;
+let pendingCheckoutReturn = false;
+let pendingPortalReturn = false;
 
-function updateProPlanCardUI() {
+function showPlansNotice(title, htmlText, buttonLabel) {
+  if (!elOnbProNotice) return;
+  const titleEl = document.getElementById('onb-pro-notice-title');
+  const textEl = document.getElementById('onb-pro-notice-text');
+  const btnEl = document.getElementById('btn-pro-continue-free');
+  if (titleEl) titleEl.textContent = title;
+  if (textEl) textEl.innerHTML = htmlText;
+  if (btnEl) btnEl.textContent = buttonLabel || (isProUser() ? 'Close' : 'Continue on Free →');
+  elOnbProNotice.classList.remove('hidden');
+}
+
+function openBillingPortal({ fromModal = false } = {}) {
+  const auth = getAuthState();
+  const portalUrl = getStripePortalUrl(auth.user);
+  if (portalUrl) {
+    pendingPortalReturn = true;
+    const win = window.open(portalUrl, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      window.location.href = portalUrl;
+      return;
+    }
+    if (fromModal) closePlansModal(true);
+    showToast('Stripe billing portal opened in a new tab.');
+    return;
+  }
+  if (!fromModal) openPlansModal();
+  showPlansNotice(
+    'Stripe Customer Portal link needed for self-serve cancellation.',
+    'In Stripe Dashboard, go to <strong>Settings → Billing → Customer portal</strong>, activate the portal link, and paste it into <code>customerPortalUrl</code> in <code>js/billingConfig.js</code>.',
+    'Got it'
+  );
+  showToast('Add your Stripe Customer Portal link in js/billingConfig.js to enable 1-click cancellation.');
+}
+
+function updateProPlanCardUI({ animatePrice = false } = {}) {
   const priceEl = document.getElementById('pro-plan-price');
   const ctaBtn = document.getElementById('btn-choose-pro');
   const statusPill = document.getElementById('pro-plan-status-pill');
@@ -3006,17 +3042,22 @@ function updateProPlanCardUI() {
     priceEl.innerHTML = selectedBillingInterval === 'yearly'
       ? 'CA$45 <small>/ year</small>'
       : 'CA$4.99 <small>/ month</small>';
+    if (animatePrice) {
+      priceEl.classList.remove('is-switching');
+      void priceEl.offsetWidth;
+      priceEl.classList.add('is-switching');
+    }
   }
   if (statusPill) {
     statusPill.textContent = isPro ? 'Active Plan' : 'Save 25% Yearly';
   }
   if (ctaBtn) {
     if (isPro) {
-      ctaBtn.textContent = getStripePortalUrl(getAuthState().user) ? 'Manage Pro Billing' : 'You’re on Econify Pro ✓';
+      ctaBtn.textContent = 'Manage or Cancel Subscription ↗';
     } else {
       ctaBtn.textContent = selectedBillingInterval === 'yearly'
-        ? 'Upgrade to Pro — CA$45/yr'
-        : 'Upgrade to Pro — CA$4.99/mo';
+        ? 'Upgrade to Pro — CA$45/yr ↗'
+        : 'Upgrade to Pro — CA$4.99/mo ↗';
     }
   }
 }
@@ -3024,13 +3065,7 @@ function updateProPlanCardUI() {
 function launchProCheckout() {
   const auth = getAuthState();
   if (isProUser()) {
-    const portalUrl = getStripePortalUrl(auth.user);
-    if (portalUrl) {
-      window.open(portalUrl, '_blank', 'noopener');
-    } else {
-      showToast('Your Econify Pro plan is active!');
-    }
-    closePlansModal(true);
+    openBillingPortal({ fromModal: true });
     return;
   }
 
@@ -3043,19 +3078,70 @@ function launchProCheckout() {
   }
 
   if (!isBillingConfigured()) {
-    if (elOnbProNotice) elOnbProNotice.classList.remove('hidden');
+    showPlansNotice(
+      'Stripe checkout links not configured yet.',
+      'Add your Stripe Payment Link URLs in <code>js/billingConfig.js</code> to activate live checkout.',
+      'Continue on Free →'
+    );
     return;
   }
 
   const checkoutUrl = getStripeCheckoutUrl(selectedBillingInterval, auth.user);
   if (!checkoutUrl) {
-    if (elOnbProNotice) elOnbProNotice.classList.remove('hidden');
+    showPlansNotice(
+      'Stripe checkout links not configured yet.',
+      'Add your Stripe Payment Link URLs in <code>js/billingConfig.js</code> to activate live checkout.',
+      'Continue on Free →'
+    );
     return;
   }
 
+  pendingCheckoutReturn = true;
   closePlansModal(true);
-  window.location.href = checkoutUrl;
+  const win = window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
+  if (!win) {
+    window.location.href = checkoutUrl;
+    return;
+  }
+  showToast('Stripe checkout opened in a new tab — Pro will unlock automatically when you return.');
 }
+
+async function checkBillingSyncOnReturn() {
+  if (!pendingCheckoutReturn && !pendingPortalReturn) return;
+  if (!getAuthState().signedIn) return;
+  const wasCheckout = pendingCheckoutReturn;
+  pendingCheckoutReturn = false;
+  pendingPortalReturn = false;
+
+  const wasPro = isProUser();
+  await fetchProfile();
+  const nowPro = isProUser();
+
+  if (wasCheckout && !wasPro && nowPro) {
+    const uid = getAuthState().user?.id || 'pro';
+    writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
+    openProWelcomeModal();
+    showToast('Welcome to Econify Pro! All Pro features are unlocked.');
+  } else if (wasCheckout && !nowPro) {
+    setTimeout(async () => {
+      if (!getAuthState().signedIn) return;
+      await fetchProfile();
+      if (isProUser()) {
+        const uid = getAuthState().user?.id || 'pro';
+        writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
+        openProWelcomeModal();
+        showToast('Econify Pro is now active!');
+      }
+    }, 2800);
+  } else if (wasPro && !nowPro) {
+    showToast('Your subscription status has been updated.');
+  }
+}
+
+window.addEventListener('focus', () => { checkBillingSyncOnReturn(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkBillingSyncOnReturn();
+});
 
 function openPlansModal() {
   dismissInteractiveTour(false);
@@ -3075,8 +3161,10 @@ function closePlansModal(markSeen = true) {
 
 document.querySelectorAll('.billing-opt').forEach((btn) => {
   btn.addEventListener('click', () => {
-    selectedBillingInterval = btn.dataset.billingInterval === 'yearly' ? 'yearly' : 'monthly';
-    updateProPlanCardUI();
+    const nextInterval = btn.dataset.billingInterval === 'yearly' ? 'yearly' : 'monthly';
+    const changed = nextInterval !== selectedBillingInterval;
+    selectedBillingInterval = nextInterval;
+    updateProPlanCardUI({ animatePrice: changed });
   });
 });
 
@@ -3113,7 +3201,7 @@ document.getElementById('btn-choose-pro')?.addEventListener('click', () => {
 
 document.getElementById('btn-pro-continue-free')?.addEventListener('click', () => {
   closePlansModal(true);
-  showToast('You’re all set on Econify Free!');
+  if (!isProUser()) showToast('You’re all set on Econify Free!');
 });
 
 document.getElementById('btn-open-tour')?.addEventListener('click', () => startInteractiveTour(1));
@@ -3292,6 +3380,7 @@ function applyProBranding(isPro) {
   const badgeBrandPro = document.getElementById('brand-pro-badge');
   const brandLogoImg = document.getElementById('brand-logo-img');
   const heroLogoImg = document.getElementById('hero-eyebrow-logo');
+  const planLogoImg = document.getElementById('onb-plan-logo');
   const btnTheme = document.getElementById('btn-theme');
   const iconHref = isPro ? 'favicon-pro.svg' : 'favicon.svg';
 
@@ -3299,6 +3388,7 @@ function applyProBranding(isPro) {
   if (badgeBrandPro) badgeBrandPro.classList.toggle('hidden', !isPro);
   if (brandLogoImg) brandLogoImg.setAttribute('src', iconHref);
   if (heroLogoImg) heroLogoImg.setAttribute('src', iconHref);
+  if (planLogoImg) planLogoImg.setAttribute('src', iconHref);
   document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach((link) => {
     link.setAttribute('href', iconHref);
   });
@@ -3333,7 +3423,7 @@ function renderAccountUI(authState) {
   if (elAccountDropdown) elAccountDropdown.classList.toggle('hidden', !signedIn);
   const btnBilling = document.getElementById('btn-account-billing');
   if (btnBilling) {
-    btnBilling.classList.toggle('hidden', !(isPro && getStripePortalUrl(authState?.user)));
+    btnBilling.classList.toggle('hidden', !isPro);
   }
 
   if (!signedIn) {
@@ -3532,8 +3622,7 @@ document.addEventListener('click', (e) => {
 document.getElementById('btn-account-saved')?.addEventListener('click', () => openSavedGraphsModal(false));
 document.getElementById('btn-account-plans')?.addEventListener('click', () => openPlansModal());
 document.getElementById('btn-account-billing')?.addEventListener('click', () => {
-  const url = getStripePortalUrl(getAuthState().user);
-  if (url) window.open(url, '_blank', 'noopener');
+  openBillingPortal({ fromModal: false });
 });
 document.getElementById('btn-sign-out')?.addEventListener('click', async () => {
   await signOut();
