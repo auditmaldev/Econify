@@ -196,12 +196,14 @@ export class WhiteboardEngine {
   }
 
   _drawTemplate(ctx, w, h) {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    ctx.fillStyle = dark ? '#111827' : '#ffffff';
+    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    const isGold = theme === 'gold';
+    const dark = theme === 'dark' || isGold;
+    ctx.fillStyle = isGold ? '#0a0b0e' : (dark ? '#111827' : '#ffffff');
     ctx.fillRect(0, 0, w, h);
 
-    const gridColor = dark ? '#1f2937' : '#e2e8f0';
-    const axisColor = dark ? '#e2e8f0' : '#0f172a';
+    const gridColor = isGold ? '#221c10' : (dark ? '#1f2937' : '#e2e8f0');
+    const axisColor = isGold ? '#f5c84c' : (dark ? '#e2e8f0' : '#0f172a');
 
     if (this.bgTemplate === 'grid') {
       ctx.strokeStyle = gridColor;
@@ -213,7 +215,7 @@ export class WhiteboardEngine {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
     } else if (this.bgTemplate === 'dots') {
-      ctx.fillStyle = dark ? '#334155' : '#cbd5e1';
+      ctx.fillStyle = isGold ? '#473a1e' : (dark ? '#334155' : '#cbd5e1');
       for (let x = 24; x < w; x += 24) {
         for (let y = 24; y < h; y += 24) {
           ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
@@ -555,9 +557,11 @@ export class WhiteboardEngine {
     const octx = out.getContext('2d');
     octx.scale(scale, scale);
 
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    const isGold = theme === 'gold';
+    const dark = theme === 'dark' || isGold;
     if (!transparent) {
-      octx.fillStyle = dark ? '#0f172a' : '#ffffff';
+      octx.fillStyle = isGold ? '#0a0b0e' : (dark ? '#0f172a' : '#ffffff');
       octx.fillRect(0, 0, rect.width, rect.height);
     }
 
@@ -678,8 +682,10 @@ export class WhiteboardEngine {
     const octx = out.getContext('2d');
     octx.scale(scale, scale);
 
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    octx.fillStyle = dark ? '#0f172a' : '#ffffff';
+    const theme = document.documentElement.getAttribute('data-theme') || 'light';
+    const isGold = theme === 'gold';
+    const dark = theme === 'dark' || isGold;
+    octx.fillStyle = isGold ? '#0a0b0e' : (dark ? '#0f172a' : '#ffffff');
     octx.fillRect(0, 0, rect.width, rect.height);
 
     const svg = paneBodyEl.querySelector('svg');

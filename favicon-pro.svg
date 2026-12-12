@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="goldBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#191610"/>
+      <stop offset="55%" stop-color="#0b0b0d"/>
+      <stop offset="100%" stop-color="#1f190d"/>
+    </linearGradient>
+    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0b3"/>
+      <stop offset="35%" stop-color="#f5c84c"/>
+      <stop offset="70%" stop-color="#c99322"/>
+      <stop offset="100%" stop-color="#fce28b"/>
+    </linearGradient>
+    <linearGradient id="goldMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff6cc"/>
+      <stop offset="28%" stop-color="#f5c84c"/>
+      <stop offset="68%" stop-color="#d49b24"/>
+      <stop offset="100%" stop-color="#8c6210"/>
+    </linearGradient>
+    <linearGradient id="goldArrow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b88418"/>
+      <stop offset="50%" stop-color="#f7d15c"/>
+      <stop offset="100%" stop-color="#fff4bf"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#goldBg)" stroke="url(#goldRim)" stroke-width="2.6"/>
+  <!-- Upward growth arrow behind prancing horse -->
+  <path d="M11 49 L50 15" stroke="url(#goldArrow)" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M39 14 L52 13.5 L50.5 26" fill="none" stroke="url(#goldArrow)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Sleek prancing horse silhouette -->
+  <path d="M21 52
+           C18 44, 18 33, 22 24
+           C24 19, 27 15, 29 12
+           L33 16
+           C37 16, 42 19, 45 24
+           L49 28
+           C50 30, 49 33, 46 34
+           L41 34
+           C38 34, 36 33, 35 31
+           C34 35, 36 39, 40 43
+           L47 52
+           Z"
+        fill="url(#goldMetal)" stroke="#14110a" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Mane highlight -->
+  <path d="M24 26 C22 33, 22 40, 24 46" fill="none" stroke="#fff4bf" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
+  <!-- Eye -->
+  <circle cx="38.5" cy="23.5" r="2.1" fill="#0d0b07"/>
+</svg>

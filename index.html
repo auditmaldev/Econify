@@ -27,10 +27,11 @@
         </button>
         <a href="#home" id="btn-home-brand" class="brand brand-link" title="Econify Home — All AP Micro &amp; Macro Models">
           <div class="brand-logo" aria-hidden="true">
-            <img src="favicon.svg" alt="" class="brand-logo-img" width="28" height="28" />
+            <img id="brand-logo-img" src="favicon.svg" alt="" class="brand-logo-img" width="28" height="28" />
           </div>
           <div class="brand-title">Econify</div>
         </a>
+        <button id="brand-pro-badge" class="brand-pro-badge hidden" type="button" title="Econify Pro Active — View Pro Perks">PRO</button>
         <button id="btn-cmd-search" class="cmd-search-trigger" title="Quick Search All Models (⌘K)" aria-label="Search all models">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <kbd>⌘K</kbd>
@@ -98,6 +99,11 @@
               <span>Presentation Mode</span>
               <span class="pro-lock-badge">PRO</span>
             </button>
+            <button id="btn-theme-gold" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span id="btn-theme-gold-label">Gold &amp; Black Theme</span>
+              <span class="pro-lock-badge">PRO</span>
+            </button>
             <div class="dropdown-divider"></div>
             <button id="btn-reset-sim" class="dropdown-item dropdown-danger" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
@@ -106,6 +112,10 @@
           </div>
         </div>
 
+        <button id="btn-header-pro" class="tool-btn header-pro-btn" type="button" title="Upgrade to Econify Pro — Unlock all Pro features">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Get Pro</span>
+        </button>
         <button id="btn-open-auth" class="tool-btn auth-trigger-btn" type="button" title="Sign in or create a free Econify account">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>Sign In</span>
@@ -147,6 +157,7 @@
         <button id="btn-theme" class="icon-btn" title="Toggle Dark / Light Mode" aria-label="Toggle Theme">
           <svg id="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <svg id="icon-sun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="icon-gold" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
         </button>
       </div>
     </header>
@@ -158,7 +169,7 @@
         <!-- Single Unified Top Hero Tile -->
         <div class="home-hero-card">
           <div class="hero-eyebrow">
-            <img src="favicon.svg" alt="" class="hero-eyebrow-logo" width="18" height="18" aria-hidden="true" />
+            <img id="hero-eyebrow-logo" src="favicon.svg" alt="" class="hero-eyebrow-logo" width="18" height="18" aria-hidden="true" />
             <span>AP MICRO &amp; MACRO · FALL 2026 CED</span>
           </div>
           <h1 class="home-title">
@@ -546,6 +557,7 @@
                 <li><strong>High-res SVG &amp; transparent PNG</strong> exports for slides &amp; exams</li>
                 <li><strong>Custom graph labels</strong> for tailored FRQs &amp; worksheets</li>
                 <li><strong>Presentation Mode</strong> for distraction-free classroom projection</li>
+                <li><strong>Gold &amp; Black custom theme</strong>, gold Pro logo &amp; header badge</li>
               </ul>
               <button type="button" id="btn-choose-pro" class="plan-pro-btn plan-cta">Upgrade to Pro — CA$4.99/mo</button>
             </div>
@@ -630,6 +642,43 @@
 
         <div id="saved-graphs-status" class="auth-alert is-error hidden" role="alert"></div>
         <div id="saved-graphs-list" class="saved-graphs-list"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Welcome to Econify Pro -->
+    <div id="pro-welcome-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pro-welcome-title">
+      <div class="modal-card pro-welcome-card">
+        <button id="btn-close-pro-welcome" class="icon-btn pro-welcome-close" type="button" aria-label="Close Welcome to Pro dialog">✕</button>
+        <div class="pro-welcome-header">
+          <div class="pro-welcome-logo-wrap">
+            <img src="favicon-pro.svg" alt="Econify Pro Logo" width="54" height="54" />
+          </div>
+          <span class="pro-welcome-eyebrow">ECONIFY PRO ACTIVE</span>
+          <h2 id="pro-welcome-title">Welcome to Econify Pro</h2>
+          <p class="pro-welcome-sub">Your account is upgraded. Every Pro tool, export, and custom visual perk is now unlocked across all 26 AP Microeconomics &amp; Macroeconomics models.</p>
+        </div>
+        <div class="pro-welcome-perks">
+          <div class="pro-welcome-perk">
+            <strong>Gold &amp; Black Theme</strong>
+            <span>Switch to the exclusive obsidian &amp; metallic gold workspace anytime from the theme button or Tools menu.</span>
+          </div>
+          <div class="pro-welcome-perk">
+            <strong>Gold Pro Emblem</strong>
+            <span>Your header logo, tab icon, and account badge now feature the custom gold Econify Pro identity.</span>
+          </div>
+          <div class="pro-welcome-perk">
+            <strong>Unlimited Cloud Saves</strong>
+            <span>Save unlimited custom graphs and Side-by-Side setups synced across devices.</span>
+          </div>
+          <div class="pro-welcome-perk">
+            <strong>Pro Exports &amp; Present Mode</strong>
+            <span>High-res SVG, transparent PNGs, custom graph labels, and distraction-free projection.</span>
+          </div>
+        </div>
+        <div class="pro-welcome-actions">
+          <button id="btn-pro-welcome-ok" class="tool-btn" type="button">Start Exploring</button>
+          <button id="btn-pro-welcome-gold" class="primary-btn pro-welcome-gold-btn" type="button">Activate Gold &amp; Black Theme</button>
+        </div>
       </div>
     </div>
 

@@ -58,7 +58,45 @@ export function svgEl(tag, attrs = {}, text = null) {
 }
 
 export function getThemeColors() {
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const theme = document.documentElement.getAttribute('data-theme') || 'light';
+  const isGold = theme === 'gold';
+  const dark = theme === 'dark' || isGold;
+  if (isGold) {
+    return {
+      bg: '#0a0b0e',
+      paperMinor: 'rgba(212, 175, 55, 0.065)',
+      paperMajor: 'rgba(212, 175, 55, 0.14)',
+      grid: '#1d1911',
+      axis: '#f5e6c4',
+      axisY: '#f5c84c',
+      axisYSoft: 'rgba(245, 200, 76, 0.15)',
+      axisX: '#34d399',
+      axisXSoft: 'rgba(52, 211, 153, 0.14)',
+      text: '#fbf5e6',
+      muted: '#b8a98a',
+      demand: '#60a5fa',
+      supply: '#f87171',
+      sras: '#f87171',
+      lras: '#f5c84c',
+      mr: '#22d3ee',
+      mc: '#f87171',
+      atc: '#c084fc',
+      avc: '#fbbf24',
+      afc: '#9ca3af',
+      green: '#4ade80',
+      purple: '#c084fc',
+      amber: '#fbbf24',
+      teal: '#2dd4bf',
+      ghost: '#6b6048',
+      csFill: 'rgba(96, 165, 250, 0.18)',
+      psFill: 'rgba(248, 113, 113, 0.16)',
+      dwlFill: 'rgba(245, 200, 76, 0.28)',
+      profitFill: 'rgba(74, 222, 128, 0.22)',
+      lossFill: 'rgba(248, 113, 113, 0.22)',
+      taxFill: 'rgba(192, 132, 252, 0.22)',
+      gapFill: 'rgba(245, 200, 76, 0.22)'
+    };
+  }
   return {
     bg: dark ? '#0f172a' : '#fbfdff',
     paperMinor: dark ? 'rgba(148, 163, 184, 0.08)' : 'rgba(59, 130, 246, 0.08)',

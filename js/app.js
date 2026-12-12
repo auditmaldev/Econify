@@ -1500,16 +1500,54 @@ btnExitPresent.addEventListener('click', () => {
   setTimeout(() => whiteboard.resize(), 80);
 });
 
-// Theme Toggle
-document.getElementById('btn-theme').addEventListener('click', () => {
-  const html = document.documentElement;
-  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  html.setAttribute('data-theme', next);
-  document.getElementById('icon-moon').classList.toggle('hidden', next === 'dark');
-  document.getElementById('icon-sun').classList.toggle('hidden', next !== 'dark');
+// Theme Toggle (Light / Dark, plus Pro-exclusive Gold & Black)
+const THEME_STORAGE_KEY = 'econify_theme_v1';
+
+function applyTheme(theme, { persist = true } = {}) {
+  let next = theme === 'dark' || theme === 'gold' ? theme : 'light';
+  if (next === 'gold' && !isProUser()) next = 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  document.getElementById('icon-moon')?.classList.toggle('hidden', next !== 'light');
+  document.getElementById('icon-sun')?.classList.toggle('hidden', next !== 'dark');
+  document.getElementById('icon-gold')?.classList.toggle('hidden', next !== 'gold');
+  const goldLabel = document.getElementById('btn-theme-gold-label');
+  if (goldLabel) {
+    goldLabel.textContent = next === 'gold' ? 'Exit Gold & Black Theme' : 'Gold & Black Theme';
+  }
+  const welcomeGoldBtn = document.getElementById('btn-pro-welcome-gold');
+  if (welcomeGoldBtn) {
+    welcomeGoldBtn.textContent = next === 'gold' ? 'Gold & Black Theme Active ✓' : 'Activate Gold & Black Theme';
+  }
+  if (persist) writeStorage(THEME_STORAGE_KEY, next);
   if (Object.keys(state.simState).length) renderActiveSim();
   whiteboard.render();
+}
+
+document.getElementById('btn-theme')?.addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  if (isProUser()) {
+    const next = cur === 'light' ? 'dark' : cur === 'dark' ? 'gold' : 'light';
+    applyTheme(next);
+  } else {
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
 });
+
+document.getElementById('btn-theme-gold')?.addEventListener('click', () => {
+  if (!requireProFeature('Gold & Black Theme')) return;
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'gold' ? 'dark' : 'gold';
+  applyTheme(next);
+  showToast(next === 'gold' ? 'Gold & Black Pro theme activated.' : 'Switched back to Dark theme.');
+});
+
+document.getElementById('btn-header-pro')?.addEventListener('click', () => openPlansModal());
+document.getElementById('brand-pro-badge')?.addEventListener('click', () => openProWelcomeModal());
+
+const initialSavedTheme = readStorage(THEME_STORAGE_KEY);
+if (initialSavedTheme === 'dark' || initialSavedTheme === 'light') {
+  applyTheme(initialSavedTheme, { persist: false });
+}
 
 // Whiteboard Toolbar Wiring
 document.querySelectorAll('.wb-tool').forEach((btn) => {
@@ -1624,6 +1662,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeToolsMenu();
     closeAccountMenu();
+    if (elProWelcomeModal && !elProWelcomeModal.classList.contains('hidden')) {
+      closeProWelcomeModal();
+      return;
+    }
     if (elAuthModal && !elAuthModal.classList.contains('hidden')) {
       closeAuthModal();
       return;
@@ -2635,11 +2677,20 @@ function initHomeGridTrail() {
 
   const lightCell = (col, row, now) => {
     const key = `${col},${row}`;
-    // Smoothly vary hue between Econify blue and teal across the grid
+    const isGold = document.documentElement.getAttribute('data-theme') === 'gold';
     const t = ((col * 7 + row * 11) % 20 + 20) % 20 / 19;
-    const r = Math.round(37 + (13 - 37) * t);
-    const g = Math.round(99 + (148 - 99) * t);
-    const b = Math.round(235 + (136 - 235) * t);
+    let r, g, b;
+    if (isGold) {
+      // Smoothly vary hue between brushed gold and champagne gold
+      r = Math.round(212 + (245 - 212) * t);
+      g = Math.round(168 + (208 - 168) * t);
+      b = Math.round(45 + (92 - 45) * t);
+    } else {
+      // Smoothly vary hue between Econify blue and teal across the grid
+      r = Math.round(37 + (13 - 37) * t);
+      g = Math.round(99 + (148 - 99) * t);
+      b = Math.round(235 + (136 - 235) * t);
+    }
     cells.set(key, { col, row, born: now, rgb: `${r}, ${g}, ${b}` });
   };
 
@@ -2652,7 +2703,8 @@ function initHomeGridTrail() {
     }
 
     const scrollTop = elHomeView.scrollTop;
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const theme = document.documentElement.getAttribute('data-theme');
+    const isDark = theme === 'dark' || theme === 'gold';
     const fillScale = isDark ? 0.30 : 0.22;
     const strokeScale = isDark ? 0.56 : 0.44;
 
@@ -3208,16 +3260,80 @@ function closeAuthModal() {
   if (elAuthModal) elAuthModal.classList.add('hidden');
 }
 
+const elProWelcomeModal = document.getElementById('pro-welcome-modal');
+
+function openProWelcomeModal() {
+  if (!elProWelcomeModal) return;
+  const welcomeGoldBtn = document.getElementById('btn-pro-welcome-gold');
+  const isGold = document.documentElement.getAttribute('data-theme') === 'gold';
+  if (welcomeGoldBtn) {
+    welcomeGoldBtn.textContent = isGold ? 'Gold & Black Theme Active ✓' : 'Activate Gold & Black Theme';
+  }
+  elProWelcomeModal.classList.remove('hidden');
+}
+
+function closeProWelcomeModal() {
+  if (elProWelcomeModal) elProWelcomeModal.classList.add('hidden');
+}
+
+document.getElementById('btn-close-pro-welcome')?.addEventListener('click', closeProWelcomeModal);
+document.getElementById('btn-pro-welcome-ok')?.addEventListener('click', closeProWelcomeModal);
+document.getElementById('btn-pro-welcome-gold')?.addEventListener('click', () => {
+  applyTheme('gold');
+  closeProWelcomeModal();
+  showToast('Gold & Black Pro theme activated!');
+});
+elProWelcomeModal?.addEventListener('click', (e) => {
+  if (e.target === elProWelcomeModal) closeProWelcomeModal();
+});
+
+function applyProBranding(isPro) {
+  const btnHeaderPro = document.getElementById('btn-header-pro');
+  const badgeBrandPro = document.getElementById('brand-pro-badge');
+  const brandLogoImg = document.getElementById('brand-logo-img');
+  const heroLogoImg = document.getElementById('hero-eyebrow-logo');
+  const btnTheme = document.getElementById('btn-theme');
+  const iconHref = isPro ? 'favicon-pro.svg' : 'favicon.svg';
+
+  if (btnHeaderPro) btnHeaderPro.classList.toggle('hidden', isPro);
+  if (badgeBrandPro) badgeBrandPro.classList.toggle('hidden', !isPro);
+  if (brandLogoImg) brandLogoImg.setAttribute('src', iconHref);
+  if (heroLogoImg) heroLogoImg.setAttribute('src', iconHref);
+  document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach((link) => {
+    link.setAttribute('href', iconHref);
+  });
+  if (btnTheme) {
+    btnTheme.title = isPro
+      ? 'Switch Theme (Light / Dark / Gold & Black)'
+      : 'Toggle Dark / Light Mode';
+  }
+}
+
 function renderAccountUI(authState) {
   const signedIn = Boolean(authState?.signedIn);
   const plan = signedIn && authState.profile?.plan === 'pro' ? 'pro' : 'free';
-  document.body.classList.toggle('is-pro-user', plan === 'pro');
+  const isPro = plan === 'pro';
+  document.body.classList.toggle('is-pro-user', isPro);
+  applyProBranding(isPro);
+
+  if (isPro) {
+    if (readStorage(THEME_STORAGE_KEY) === 'gold' && document.documentElement.getAttribute('data-theme') !== 'gold') {
+      applyTheme('gold', { persist: false });
+    }
+    const welcomeKey = `econify_pro_welcome_seen_${authState.user?.id || 'pro'}`;
+    if (!readStorage(welcomeKey)) {
+      writeStorage(welcomeKey, '1');
+      openProWelcomeModal();
+    }
+  } else if (document.documentElement.getAttribute('data-theme') === 'gold') {
+    applyTheme('dark', { persist: false });
+  }
 
   if (btnOpenAuth) btnOpenAuth.classList.toggle('hidden', signedIn);
   if (elAccountDropdown) elAccountDropdown.classList.toggle('hidden', !signedIn);
   const btnBilling = document.getElementById('btn-account-billing');
   if (btnBilling) {
-    btnBilling.classList.toggle('hidden', !(plan === 'pro' && getStripePortalUrl(authState?.user)));
+    btnBilling.classList.toggle('hidden', !(isPro && getStripePortalUrl(authState?.user)));
   }
 
   if (!signedIn) {
@@ -3236,8 +3352,8 @@ function renderAccountUI(authState) {
   if (elAccountMenuName) elAccountMenuName.textContent = displayName;
   if (elAccountMenuEmail) elAccountMenuEmail.textContent = email;
   if (elAccountPlanBadge) {
-    elAccountPlanBadge.textContent = plan === 'pro' ? 'Econify Pro' : 'Free Plan';
-    elAccountPlanBadge.classList.toggle('is-pro', plan === 'pro');
+    elAccountPlanBadge.textContent = isPro ? 'Econify Pro' : 'Free Plan';
+    elAccountPlanBadge.classList.toggle('is-pro', isPro);
   }
   updateProPlanCardUI();
 }
@@ -3598,12 +3714,20 @@ initAuth().then(async ({ recovery }) => {
   if (returningFromUpgrade && getAuthState().signedIn) {
     await fetchProfile();
     if (isProUser()) {
+      const uid = getAuthState().user?.id || 'pro';
+      writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
+      openProWelcomeModal();
       showToast('Welcome to Econify Pro! All Pro features are unlocked.');
     } else {
       showToast('Payment received! Activating your Econify Pro account...');
       setTimeout(async () => {
         await fetchProfile();
-        if (isProUser()) showToast('Econify Pro is now active!');
+        if (isProUser()) {
+          const uid = getAuthState().user?.id || 'pro';
+          writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
+          openProWelcomeModal();
+          showToast('Econify Pro is now active!');
+        }
       }, 3000);
     }
   }
