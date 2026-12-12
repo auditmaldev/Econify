@@ -3320,3 +3320,382 @@ html, body {
     display: none;
   }
 }
+
+/* ================================================================
+ * AP EXAM PRACTICE MODE & WORKSPACE DEAD-SPACE OPTIMIZATION
+ * ================================================================ */
+
+/* Tighter workspace chrome so the live graph canvas gets maximum viewport */
+.topbar {
+  height: 44px;
+  padding: 0 8px;
+}
+
+.home-grid-trail {
+  top: 44px;
+  height: calc(100vh - 44px);
+}
+
+.sidebar {
+  width: 228px;
+}
+
+.sidebar.collapsed {
+  margin-left: -228px;
+}
+
+.course-tabs {
+  padding: 6px 7px 4px;
+  gap: 4px;
+}
+
+.course-tab {
+  padding: 6px;
+  font-size: 12.5px;
+  border-radius: 6px;
+}
+
+.sidebar-search {
+  margin: 3px 7px 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.curriculum-tree {
+  padding: 3px 6px 14px;
+}
+
+.unit-header {
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.unit-topics {
+  padding: 3px 0 3px 6px;
+}
+
+.topic-item {
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
+.controls-panel {
+  width: 242px;
+  padding: 6px;
+  gap: 6px;
+}
+
+.controls-panel.collapsed {
+  margin-right: -242px;
+}
+
+.sim-controls {
+  gap: 6px;
+}
+
+.ctrl-row {
+  padding: 6px 8px;
+  border-radius: 7px;
+}
+
+.ctrl-top {
+  font-size: 12px;
+}
+
+.panel-accordion {
+  padding: 6px 7px;
+  border-radius: 7px;
+}
+
+.stage-area {
+  padding: 4px 5px;
+  gap: 4px;
+}
+
+.stage-header {
+  min-height: 26px;
+}
+
+.metrics-bar {
+  gap: 4px;
+}
+
+.metric-chip {
+  padding: 3px 7px;
+  border-radius: 6px;
+  min-width: 82px;
+}
+
+/* Homepage Hero AP Practice CTA (crisp rectangular rounded, matching Whiteboard CTA) */
+.hero-practice-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  min-height: 46px;
+  border-radius: 9px;
+  border: 1.5px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hero-practice-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+}
+
+.hero-practice-btn:active {
+  transform: translateY(0);
+}
+
+/* Sidebar Per-Unit AP Practice Launcher */
+.unit-practice-btn {
+  width: 100%;
+  border: 1px solid rgba(37, 99, 235, 0.28);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin-bottom: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.unit-practice-btn.macro {
+  border-color: rgba(13, 148, 136, 0.3);
+  background: var(--accent-macro-soft);
+  color: var(--accent-macro);
+}
+
+.unit-practice-btn:hover,
+.unit-practice-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.unit-practice-btn.macro:hover,
+.unit-practice-btn.macro.active {
+  background: var(--accent-macro);
+  border-color: var(--accent-macro);
+  color: #fff;
+}
+
+.unit-practice-count {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.unit-practice-btn.active .unit-practice-count,
+.unit-practice-btn:hover .unit-practice-count {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.unit-practice-btn.is-complete:not(.active):not(:hover) .unit-practice-count {
+  background: rgba(22, 163, 74, 0.18);
+  color: #15803d;
+}
+
+[data-theme="dark"] .unit-practice-btn.is-complete:not(.active):not(:hover) .unit-practice-count {
+  color: #4ade80;
+}
+
+/* Native Docked AP Practice Bar */
+.workspace.practice-mode #btn-compare-mode {
+  display: none;
+}
+
+.practice-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 7px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.practice-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.practice-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.practice-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--text-muted);
+}
+
+.practice-tag.is-unit {
+  background: var(--accent-soft);
+  border-color: rgba(37, 99, 235, 0.25);
+  color: var(--accent);
+}
+
+.practice-tag.is-unit.is-macro {
+  background: var(--accent-macro-soft);
+  border-color: rgba(13, 148, 136, 0.28);
+  color: var(--accent-macro);
+}
+
+.practice-tag.is-diff {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+[data-theme="dark"] .practice-tag.is-diff {
+  color: #fbbf24;
+}
+
+.practice-progress-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-faint);
+  margin-left: 2px;
+}
+
+.practice-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.practice-pip {
+  height: 24px;
+  min-width: 28px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+
+.practice-pip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.practice-pip.solved {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.45);
+  color: #15803d;
+}
+
+[data-theme="dark"] .practice-pip.solved {
+  color: #4ade80;
+}
+
+.practice-pip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.practice-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.practice-check-btn {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.practice-prompt {
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.practice-hint-box {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.practice-feedback {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  border-radius: 6px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+}
+
+.practice-feedback.is-pass {
+  background: rgba(22, 163, 74, 0.13);
+  border-color: rgba(22, 163, 74, 0.4);
+  color: #15803d;
+}
+
+[data-theme="dark"] .practice-feedback.is-pass {
+  color: #86efac;
+}
+
+.practice-feedback.is-fail {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #b91c1c;
+}
+
+[data-theme="dark"] .practice-feedback.is-fail {
+  color: #fca5a5;
+}
+
+@media (max-width: 1080px) {
+  .sidebar {
+    top: 44px;
+  }
+}

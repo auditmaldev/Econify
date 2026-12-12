@@ -3,6 +3,7 @@ import { MICRO_SIMS } from './simulators/microSims.js';
 import { MACRO_SIMS } from './simulators/macroSims.js';
 import { WhiteboardEngine } from './whiteboard.js';
 import { escapeHtml, setAxisScaleOverrides, setAxisPanHandler, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
+import { PRACTICE_BY_UNIT, getUnitPracticeProblems } from './practiceProblems.js';
 import {
   initAuth,
   onAuthChange,
@@ -32,8 +33,12 @@ const state = {
   compareMode: false,
   activePane: 'A', // 'A' | 'B'
   paneB: null,
-  mode: 'sim', // 'sim' | 'annotate' | 'whiteboard'
-  searchQuery: ''
+  mode: 'sim', // 'sim' | 'practice' | 'annotate' | 'whiteboard'
+  searchQuery: '',
+  practiceUnitId: 'micro-u2',
+  practiceIdx: 0,
+  practiceHintOpen: false,
+  practiceFeedback: null
 };
 
 let focusedPanelsMeta = [];
@@ -61,6 +66,21 @@ const elLabelFields = document.getElementById('label-editor-fields');
 const btnCompareMode = document.getElementById('btn-compare-mode');
 const btnMenuCompare = document.getElementById('btn-menu-compare');
 const btnStageDownloadPng = document.getElementById('btn-stage-download-png');
+const elPresetSection = document.getElementById('preset-section');
+const elNotesAccordion = document.getElementById('notes-accordion');
+const elPracticeBar = document.getElementById('practice-bar');
+const elPracticeUnitBadge = document.getElementById('practice-unit-badge');
+const elPracticeTopicTag = document.getElementById('practice-topic-tag');
+const elPracticeDiffTag = document.getElementById('practice-diff-tag');
+const elPracticeProgressLabel = document.getElementById('practice-progress-label');
+const elPracticePips = document.getElementById('practice-pips');
+const elPracticePrompt = document.getElementById('practice-prompt');
+const elPracticeHintBox = document.getElementById('practice-hint-box');
+const elPracticeFeedback = document.getElementById('practice-feedback');
+const btnPracticeHint = document.getElementById('btn-practice-hint');
+const btnPracticeReset = document.getElementById('btn-practice-reset');
+const btnPracticeCheck = document.getElementById('btn-practice-check');
+const btnPracticeNext = document.getElementById('btn-practice-next');
 
 const whiteboard = new WhiteboardEngine(
   document.getElementById('whiteboard-canvas'),
@@ -305,9 +325,19 @@ function renderSidebar() {
     const list = document.createElement('div');
     list.className = 'unit-topics';
 
+    const pStats = getUnitPracticeStats(unit.id);
+    if (pStats.total > 0) {
+      const pBtn = document.createElement('button');
+      const isPracticeActive = state.mode === 'practice' && state.practiceUnitId === unit.id;
+      pBtn.className = `unit-practice-btn ${pane.courseId === 'macro' ? 'macro' : ''} ${isPracticeActive ? 'active' : ''} ${pStats.done >= pStats.total ? 'is-complete' : ''}`;
+      pBtn.innerHTML = `<span class="unit-practice-label">AP Practice</span><span class="unit-practice-count">${pStats.done}/${pStats.total}</span>`;
+      pBtn.addEventListener('click', () => loadPracticeProblem(unit.id, 0, true));
+      list.appendChild(pBtn);
+    }
+
     unit.topics.forEach((topic) => {
       const btn = document.createElement('button');
-      const isActive = topic.code === pane.topicCode && unit.id === pane.unitId;
+      const isActive = state.mode !== 'practice' && topic.code === pane.topicCode && unit.id === pane.unitId;
       btn.className = `topic-item ${pane.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
       btn.innerHTML = `<span class="topic-code">${escapeHtml(topic.code)}</span><span>${escapeHtml(topic.title)}</span>`;
       btn.addEventListener('click', () => selectTopic(pane.courseId, unit.id, topic.code));
@@ -327,6 +357,11 @@ function updateDocumentTitle() {
   }
   if (state.mode === 'whiteboard') {
     document.title = 'Whiteboard — Econify';
+    return;
+  }
+  if (state.mode === 'practice') {
+    const info = findUnitById(state.practiceUnitId);
+    document.title = info ? `AP Practice · ${info.unit.number} — Econify` : 'AP Practice — Econify';
     return;
   }
   const titleFor = (p) => p.customLabels?.title || p.customLabels?.titleMarket || MODEL_DIRECTORY.find((m) => m.simId === p.simId)?.title || p.simId;
@@ -371,7 +406,7 @@ function selectTopic(courseId, unitId, topicCode, updateHash = true) {
   // Ensure simulation mode & Annotate button are active when entering a topic
   const simActive = document.getElementById('mode-sim').classList.contains('active');
   const annActive = elModeAnnotate.classList.contains('active');
-  if (state.mode === 'whiteboard' || (!simActive && !annActive)) {
+  if (state.mode === 'whiteboard' || state.mode === 'practice' || (!simActive && !annActive)) {
     setWorkspaceMode('sim');
   } else {
     elModeAnnotate.classList.remove('hidden');
@@ -900,7 +935,198 @@ function renderControlsPanel() {
 }
 
 /* ================================================================
- * WORKSPACE MODES (SIMULATE / ANNOTATE / WHITEBOARD)
+ * AP EXAM PRACTICE MODE (ALL 12 UNITS, INTERACTIVE CURVE GRADING)
+ * ================================================================ */
+const PRACTICE_STORAGE_KEY = 'econify_practice_done_v1';
+const PRACTICE_UNIT_ORDER = [
+  'micro-u1', 'micro-u2', 'micro-u3', 'micro-u4', 'micro-u5', 'micro-u6',
+  'macro-u1', 'macro-u2', 'macro-u3', 'macro-u4', 'macro-u5', 'macro-u6'
+];
+
+function getPracticeDoneSet() {
+  try {
+    const raw = window.localStorage.getItem(PRACTICE_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markPracticeDone(problemId) {
+  const done = getPracticeDoneSet();
+  done.add(problemId);
+  try {
+    window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify([...done]));
+  } catch { /* ignore private mode */ }
+}
+
+function getUnitPracticeStats(unitId) {
+  const problems = getUnitPracticeProblems(unitId);
+  const doneSet = getPracticeDoneSet();
+  let done = 0;
+  for (const p of problems) {
+    if (doneSet.has(p.id)) done++;
+  }
+  return { done, total: problems.length };
+}
+
+function findUnitById(unitId) {
+  for (const course of Object.values(CURRICULUM)) {
+    for (const unit of course.units) {
+      if (unit.id === unitId) return { course, unit };
+    }
+  }
+  return null;
+}
+
+function getActivePracticeProblem() {
+  const problems = getUnitPracticeProblems(state.practiceUnitId);
+  if (!problems.length) return null;
+  const idx = Math.max(0, Math.min(problems.length - 1, state.practiceIdx));
+  return problems[idx];
+}
+
+function loadPracticeProblem(unitId, idx = 0, updateHash = true) {
+  const targetUnitId = PRACTICE_BY_UNIT[unitId]?.length ? unitId : 'micro-u2';
+  const problems = getUnitPracticeProblems(targetUnitId);
+  const safeIdx = Math.max(0, Math.min(problems.length - 1, idx));
+  const prob = problems[safeIdx];
+  const unitInfo = findUnitById(targetUnitId);
+  const sim = prob ? ALL_SIMS[prob.simId] : null;
+  if (!prob || !unitInfo || !sim) return;
+
+  const { course, unit } = unitInfo;
+  const matchedTopic = unit.topics.find((t) => t.code === prob.topicCode && t.sim === prob.simId)
+    || unit.topics.find((t) => t.sim === prob.simId)
+    || unit.topics[0];
+
+  if (state.compareMode) {
+    state.compareMode = false;
+    state.activePane = 'A';
+    syncCompareButtons();
+  }
+
+  state.courseId = course.id;
+  state.unitId = unit.id;
+  state.topicCode = matchedTopic.code;
+  state.simId = sim.id;
+  state.simState = { ...sim.defaultState, ...(prob.initialState || {}) };
+  state.customLabels = { ...sim.defaultLabels };
+  state.axisScale = {};
+  state.activeScalePanel = 0;
+  state.practiceUnitId = unit.id;
+  state.practiceIdx = safeIdx;
+  state.practiceHintOpen = false;
+  state.practiceFeedback = null;
+
+  if (updateHash && window.location.hash !== `#practice/${unit.id}`) {
+    history.replaceState(null, '', `#practice/${unit.id}`);
+  }
+
+  showWorkspace();
+  setWorkspaceMode('practice');
+  renderSidebar();
+  renderControlsPanel();
+  renderActiveSim();
+  renderPracticeBar();
+}
+
+function renderPracticeBar() {
+  if (!elPracticeBar || state.mode !== 'practice') return;
+  const problems = getUnitPracticeProblems(state.practiceUnitId);
+  const prob = getActivePracticeProblem();
+  const unitInfo = findUnitById(state.practiceUnitId);
+  if (!prob || !unitInfo) return;
+
+  const { course, unit } = unitInfo;
+  const doneSet = getPracticeDoneSet();
+  const stats = getUnitPracticeStats(unit.id);
+
+  if (elPracticeUnitBadge) {
+    elPracticeUnitBadge.textContent = `${course.id === 'macro' ? 'AP Macro' : 'AP Micro'} · ${unit.number}`;
+    elPracticeUnitBadge.classList.toggle('is-macro', course.id === 'macro');
+  }
+  if (elPracticeTopicTag) elPracticeTopicTag.textContent = `Topic ${prob.topicCode}`;
+  if (elPracticeDiffTag) elPracticeDiffTag.textContent = prob.difficulty || 'AP FRQ';
+  if (elPracticeProgressLabel) elPracticeProgressLabel.textContent = `${stats.done} / ${stats.total} solved`;
+
+  if (elPracticePips) {
+    elPracticePips.innerHTML = '';
+    problems.forEach((p, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isDone = doneSet.has(p.id);
+      btn.className = `practice-pip ${i === state.practiceIdx ? 'active' : ''} ${isDone ? 'solved' : ''}`;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(i === state.practiceIdx));
+      btn.title = `Problem ${i + 1}: ${p.title}`;
+      btn.textContent = isDone ? `${i + 1} ✓` : String(i + 1);
+      btn.addEventListener('click', () => loadPracticeProblem(state.practiceUnitId, i, false));
+      elPracticePips.appendChild(btn);
+    });
+  }
+
+  if (elPracticePrompt) {
+    elPracticePrompt.innerHTML = `<strong>${escapeHtml(prob.title)}:</strong> ${escapeHtml(prob.prompt)}`;
+  }
+
+  if (elPracticeHintBox) {
+    elPracticeHintBox.textContent = prob.hint || '';
+    elPracticeHintBox.classList.toggle('hidden', !state.practiceHintOpen);
+  }
+  if (btnPracticeHint) {
+    btnPracticeHint.setAttribute('aria-expanded', String(state.practiceHintOpen));
+    btnPracticeHint.classList.toggle('active', state.practiceHintOpen);
+  }
+
+  if (elPracticeFeedback) {
+    if (state.practiceFeedback) {
+      elPracticeFeedback.textContent = state.practiceFeedback.feedback;
+      elPracticeFeedback.classList.remove('hidden', 'is-pass', 'is-fail');
+      elPracticeFeedback.classList.add(state.practiceFeedback.pass ? 'is-pass' : 'is-fail');
+    } else {
+      elPracticeFeedback.classList.add('hidden');
+      elPracticeFeedback.classList.remove('is-pass', 'is-fail');
+    }
+  }
+
+  if (btnPracticeNext) {
+    btnPracticeNext.textContent = state.practiceIdx >= problems.length - 1 ? 'Next Unit →' : 'Next →';
+  }
+}
+
+function checkPracticeAnswer() {
+  const prob = getActivePracticeProblem();
+  if (!prob || typeof prob.check !== 'function') return;
+  const result = prob.check(state.simState);
+  const pass = Boolean(result?.pass);
+  state.practiceFeedback = {
+    pass,
+    feedback: result?.feedback || (pass ? 'Correct!' : 'Not quite — adjust the graph and try again.')
+  };
+  if (pass) {
+    markPracticeDone(prob.id);
+    renderSidebar();
+  }
+  renderPracticeBar();
+}
+
+function resetPracticeProblem() {
+  const prob = getActivePracticeProblem();
+  if (!prob) return;
+  const sim = ALL_SIMS[prob.simId];
+  if (!sim) return;
+  state.practiceFeedback = null;
+  state.customLabels = { ...sim.defaultLabels };
+  state.axisScale = {};
+  state.activeScalePanel = 0;
+  animateSimState({ ...sim.defaultState, ...(prob.initialState || {}) });
+  renderPracticeBar();
+}
+
+/* ================================================================
+ * WORKSPACE MODES (SIMULATE / PRACTICE / ANNOTATE / WHITEBOARD)
  * ================================================================ */
 function ensureSimInitialized() {
   if (!Object.keys(state.simState).length) {
@@ -910,6 +1136,7 @@ function ensureSimInitialized() {
 
 function setWorkspaceMode(mode) {
   const isWhiteboard = mode === 'whiteboard';
+  const isPractice = mode === 'practice';
   if (!isWhiteboard) {
     ensureSimInitialized();
   }
@@ -918,9 +1145,21 @@ function setWorkspaceMode(mode) {
   }
   state.mode = mode;
 
-  // Annotate only appears while inside a simulation (hidden on homepage & standalone whiteboard)
+  if (isPractice && state.compareMode) {
+    state.compareMode = false;
+    state.activePane = 'A';
+    syncCompareButtons();
+  }
+
+  // Annotate only appears while inside a simulation or practice graph (hidden on homepage & standalone whiteboard)
   elModeAnnotate.classList.toggle('hidden', isWhiteboard);
   elWorkspaceView.classList.toggle('whiteboard-mode', isWhiteboard);
+  elWorkspaceView.classList.toggle('practice-mode', isPractice);
+  elPracticeBar?.classList.toggle('hidden', !isPractice);
+  elPresetSection?.classList.toggle('hidden', isPractice);
+  if (isPractice && elNotesAccordion) {
+    elNotesAccordion.open = false;
+  }
 
   if (isWhiteboard) {
     if (!elTree.children.length) renderSidebar();
@@ -948,7 +1187,9 @@ function setWorkspaceMode(mode) {
   elWbBgGroup.classList.toggle('hidden', !isWhiteboard);
   elSimContainer.style.visibility = isWhiteboard ? 'hidden' : 'visible';
 
-  whiteboard.setMode(mode);
+  if (isPractice) renderPracticeBar();
+
+  whiteboard.setMode(isPractice ? 'sim' : mode);
   whiteboard.resize();
   checkInteractiveTourProgress();
 }
@@ -1018,8 +1259,31 @@ document.getElementById('mode-sim').addEventListener('click', () => {
     history.pushState(null, '', `#model/${state.simId}`);
   }
   setWorkspaceMode('sim');
+  renderSidebar();
+});
+document.getElementById('mode-practice')?.addEventListener('click', () => {
+  const targetUnit = PRACTICE_BY_UNIT[state.unitId]?.length ? state.unitId : (state.practiceUnitId || 'micro-u2');
+  const idx = targetUnit === state.practiceUnitId ? state.practiceIdx : 0;
+  loadPracticeProblem(targetUnit, idx, true);
 });
 document.getElementById('mode-annotate').addEventListener('click', () => setWorkspaceMode('annotate'));
+
+btnPracticeHint?.addEventListener('click', () => {
+  state.practiceHintOpen = !state.practiceHintOpen;
+  renderPracticeBar();
+});
+btnPracticeReset?.addEventListener('click', resetPracticeProblem);
+btnPracticeCheck?.addEventListener('click', checkPracticeAnswer);
+btnPracticeNext?.addEventListener('click', () => {
+  const problems = getUnitPracticeProblems(state.practiceUnitId);
+  if (state.practiceIdx + 1 < problems.length) {
+    loadPracticeProblem(state.practiceUnitId, state.practiceIdx + 1, false);
+  } else {
+    const curPos = PRACTICE_UNIT_ORDER.indexOf(state.practiceUnitId);
+    const nextUnit = PRACTICE_UNIT_ORDER[(curPos + 1) % PRACTICE_UNIT_ORDER.length];
+    loadPracticeProblem(nextUnit, 0, true);
+  }
+});
 document.getElementById('mode-whiteboard').addEventListener('click', () => {
   if (window.location.hash !== '#whiteboard') {
     window.location.hash = '#whiteboard';
@@ -1064,6 +1328,10 @@ document.addEventListener('click', (e) => {
 });
 
 document.getElementById('btn-reset-sim').addEventListener('click', () => {
+  if (state.mode === 'practice') {
+    resetPracticeProblem();
+    return;
+  }
   ensureSimInitialized();
   const pane = getFocusedPane();
   const { topic } = getTopicForPane(pane);
@@ -1300,7 +1568,7 @@ window.addEventListener('keydown', (e) => {
   }
   const tag = (document.activeElement?.tagName || '').toLowerCase();
   const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
-  if (!typing && state.mode !== 'sim') {
+  if (!typing && state.mode !== 'sim' && state.mode !== 'practice') {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) whiteboard.redo();
@@ -1994,6 +2262,7 @@ function buildShareableUrl() {
   const base = `${window.location.origin}${window.location.pathname}`;
   if (!elHomeView.classList.contains('hidden')) return `${base}#home`;
   if (state.mode === 'whiteboard') return `${base}#whiteboard`;
+  if (state.mode === 'practice') return `${base}#practice/${state.practiceUnitId}`;
   const payload = serializePaneDiff(state);
   if (state.compareMode && state.paneB) {
     payload.b = { id: state.paneB.simId, ...serializePaneDiff(state.paneB) };
@@ -2007,7 +2276,8 @@ function buildShareableUrl() {
 function showHome() {
   elHomeView.classList.remove('hidden');
   elWorkspaceView.classList.add('hidden');
-  elWorkspaceView.classList.remove('whiteboard-mode');
+  elWorkspaceView.classList.remove('whiteboard-mode', 'practice-mode');
+  elPracticeBar?.classList.add('hidden');
   elModeAnnotate.classList.add('hidden');
   document.querySelectorAll('.seg-btn').forEach((b) => {
     b.classList.remove('active');
@@ -2042,6 +2312,11 @@ function handleRoute() {
   if (routePath === 'whiteboard') {
     showWorkspace();
     setWorkspaceMode('whiteboard');
+    return;
+  }
+  if (routePath.startsWith('practice/')) {
+    const unitId = routePath.slice('practice/'.length);
+    loadPracticeProblem(PRACTICE_BY_UNIT[unitId] ? unitId : 'micro-u2', 0, false);
     return;
   }
   if (routePath.startsWith('model/')) {
