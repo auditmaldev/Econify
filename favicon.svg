@@ -1,42 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
   <defs>
-    <linearGradient id="econify-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2563eb"/>
-      <stop offset="100%" stop-color="#0d9488"/>
+    <linearGradient id="econBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="55%" stop-color="#1d6fd8" />
+      <stop offset="100%" stop-color="#0d9488" />
     </linearGradient>
-    <linearGradient id="econify-trend" x1="10" y1="50" x2="56" y2="14" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.75"/>
-      <stop offset="100%" stop-color="#fbbf24"/>
+    <linearGradient id="econArrow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="55%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#fef08a" />
+    </linearGradient>
+    <linearGradient id="econSheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0" />
     </linearGradient>
   </defs>
 
-  <!-- Rounded Brand Tile -->
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#econify-bg)"/>
-  <rect x="3" y="3" width="58" height="58" rx="14" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+  <!-- Rounded app tile -->
+  <rect x="8" y="8" width="224" height="224" rx="52" fill="url(#econBg)" />
+  <rect x="8" y="8" width="224" height="224" rx="52" fill="url(#econSheen)" />
 
-  <!-- Subtle Rising Economic Trend Line Behind the Horse -->
-  <path d="M9 47 L21 39 L30 43 L53 17" stroke="url(#econify-trend)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
-  <path d="M45 16.5 L53.5 16.5 L53 25" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+  <g transform="translate(120 120) scale(1.24) translate(-120 -118)">
+    <!-- Stock arrow entering from lower-left behind the stallion -->
+    <path d="M 48 172 L 85 135 L 101 147 L 124 123" fill="none" stroke="url(#econArrow)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
 
-  <!-- Stylized Horse / Knight Silhouette -->
-  <path d="M16 53
-           C14 43, 14.5 29, 21.5 19.5
-           L25 11
-           L31 15.5
-           C37 15.5, 42.5 18.5, 46.5 23.5
-           L52 29.5
-           C53 31.5, 51.5 34.5, 48.5 35.5
-           L43 36.5
-           C41 36.5, 39.2 35.5, 38.2 33.8
-           C35.2 35.5, 34 38.5, 35.2 41.8
-           C39.5 43.8, 44.5 47.5, 47.5 53
-           Z"
-        fill="#ffffff"/>
+    <!-- Ferrari-style rearing racing stallion silhouette -->
+    <path fill="#ffffff" d="M 111 58 C 113 55 116 56 115 61 C 119 63 124 67 127 74 C 131 76 133 81 131 86 C 136 90 137 97 135 103 C 141 107 146 114 148 122 C 155 117 165 115 171 122 C 176 128 174 139 169 147 C 173 151 177 156 179 161 C 171 159 165 153 162 146 C 165 139 166 132 162 128 C 158 125 152 127 148 131 C 149 138 147 146 143 153 C 143 160 144 168 147 176 L 140 179 C 136 171 134 162 135 154 L 131 143 C 126 146 121 152 117 159 L 109 175 L 101 173 L 109 154 C 112 146 117 139 123 134 C 117 128 110 123 104 117 L 94 119 L 81 129 L 76 125 L 86 112 L 96 105 C 94 102 92 99 91 97 L 82 95 L 73 102 L 69 97 L 78 87 C 81 84 86 84 91 86 L 100 88 C 99 83 100 79 102 76 L 94 79 C 90 80 87 77 89 73 L 98 64 C 101 61 105 59 108 59 L 111 58 Z" />
 
-  <!-- Sculpted Mane Accent -->
-  <path d="M21 25 C18.8 31, 18.8 38.5, 20.8 45.5" stroke="#0d9488" stroke-width="2.1" stroke-linecap="round" opacity="0.45"/>
-
-  <!-- Eye & Nostril Detail -->
-  <circle cx="37.5" cy="23.5" r="2.3" fill="#1d4ed8"/>
-  <circle cx="48.2" cy="31.3" r="1.25" fill="#0d9488" opacity="0.75"/>
+    <!-- Stock arrow piercing cleanly out of the stallion toward top-right -->
+    <path d="M 122 124 L 176 70" fill="none" stroke="#1b67c9" stroke-width="16" stroke-linecap="butt" opacity="0.62" />
+    <path d="M 120 126 L 176 70" fill="none" stroke="url(#econArrow)" stroke-width="10.8" stroke-linecap="round" />
+    <path d="M 150 67 L 186 60 L 179 96 L 170 76 Z" fill="url(#econArrow)" />
+  </g>
 </svg>

@@ -1,48 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
   <defs>
-    <linearGradient id="goldBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#191610"/>
-      <stop offset="55%" stop-color="#0b0b0d"/>
-      <stop offset="100%" stop-color="#1f190d"/>
+    <linearGradient id="proBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b1812" />
+      <stop offset="55%" stop-color="#0d0c0a" />
+      <stop offset="100%" stop-color="#050506" />
     </linearGradient>
-    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fff0b3"/>
-      <stop offset="35%" stop-color="#f5c84c"/>
-      <stop offset="70%" stop-color="#c99322"/>
-      <stop offset="100%" stop-color="#fce28b"/>
+    <linearGradient id="proGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbe397" />
+      <stop offset="48%" stop-color="#e5b83b" />
+      <stop offset="100%" stop-color="#b5820f" />
     </linearGradient>
-    <linearGradient id="goldMetal" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fff6cc"/>
-      <stop offset="28%" stop-color="#f5c84c"/>
-      <stop offset="68%" stop-color="#d49b24"/>
-      <stop offset="100%" stop-color="#8c6210"/>
-    </linearGradient>
-    <linearGradient id="goldArrow" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#b88418"/>
-      <stop offset="50%" stop-color="#f7d15c"/>
-      <stop offset="100%" stop-color="#fff4bf"/>
+    <linearGradient id="proArrow" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d49e1f" />
+      <stop offset="55%" stop-color="#fae07c" />
+      <stop offset="100%" stop-color="#fff8d6" />
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#goldBg)" stroke="url(#goldRim)" stroke-width="2.6"/>
-  <!-- Upward growth arrow behind prancing horse -->
-  <path d="M11 49 L50 15" stroke="url(#goldArrow)" stroke-width="4.2" stroke-linecap="round"/>
-  <path d="M39 14 L52 13.5 L50.5 26" fill="none" stroke="url(#goldArrow)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Sleek prancing horse silhouette -->
-  <path d="M21 52
-           C18 44, 18 33, 22 24
-           C24 19, 27 15, 29 12
-           L33 16
-           C37 16, 42 19, 45 24
-           L49 28
-           C50 30, 49 33, 46 34
-           L41 34
-           C38 34, 36 33, 35 31
-           C34 35, 36 39, 40 43
-           L47 52
-           Z"
-        fill="url(#goldMetal)" stroke="#14110a" stroke-width="1.2" stroke-linejoin="round"/>
-  <!-- Mane highlight -->
-  <path d="M24 26 C22 33, 22 40, 24 46" fill="none" stroke="#fff4bf" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
-  <!-- Eye -->
-  <circle cx="38.5" cy="23.5" r="2.1" fill="#0d0b07"/>
+
+  <!-- Obsidian & metallic gold rounded tile -->
+  <rect x="10" y="10" width="220" height="220" rx="50" fill="url(#proBg)" stroke="url(#proGold)" stroke-width="11" />
+
+  <g transform="translate(120 120) scale(1.22) translate(-120 -118)">
+    <!-- Stock arrow entering from lower-left behind the stallion -->
+    <path d="M 48 172 L 85 135 L 101 147 L 124 123" fill="none" stroke="url(#proArrow)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+
+    <!-- Ferrari-style rearing racing stallion silhouette in metallic gold -->
+    <path fill="url(#proGold)" d="M 111 58 C 113 55 116 56 115 61 C 119 63 124 67 127 74 C 131 76 133 81 131 86 C 136 90 137 97 135 103 C 141 107 146 114 148 122 C 155 117 165 115 171 122 C 176 128 174 139 169 147 C 173 151 177 156 179 161 C 171 159 165 153 162 146 C 165 139 166 132 162 128 C 158 125 152 127 148 131 C 149 138 147 146 143 153 C 143 160 144 168 147 176 L 140 179 C 136 171 134 162 135 154 L 131 143 C 126 146 121 152 117 159 L 109 175 L 101 173 L 109 154 C 112 146 117 139 123 134 C 117 128 110 123 104 117 L 94 119 L 81 129 L 76 125 L 86 112 L 96 105 C 94 102 92 99 91 97 L 82 95 L 73 102 L 69 97 L 78 87 C 81 84 86 84 91 86 L 100 88 C 99 83 100 79 102 76 L 94 79 C 90 80 87 77 89 73 L 98 64 C 101 61 105 59 108 59 L 111 58 Z" />
+
+    <!-- Stock arrow piercing cleanly out of the stallion toward top-right -->
+    <path d="M 122 124 L 176 70" fill="none" stroke="#0b0a08" stroke-width="17" stroke-linecap="butt" opacity="0.9" />
+    <path d="M 120 126 L 176 70" fill="none" stroke="url(#proArrow)" stroke-width="10.8" stroke-linecap="round" />
+    <path d="M 150 67 L 186 60 L 179 96 L 170 76 Z" fill="url(#proArrow)" />
+  </g>
 </svg>
