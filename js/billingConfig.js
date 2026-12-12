@@ -68,3 +68,21 @@ export function getStripePortalUrl(user = null) {
 export function getTutorWorkerUrl() {
   return (BILLING_CONFIG.tutorWorkerUrl || '').trim();
 }
+
+function getWorkerEndpointUrl(pathname) {
+  const base = getTutorWorkerUrl();
+  if (!base) return '';
+  try {
+    return new URL(pathname, base).toString();
+  } catch {
+    return '';
+  }
+}
+
+export function getRedeemCodeWorkerUrl() {
+  return getWorkerEndpointUrl('/redeem-code');
+}
+
+export function getAdminCodesWorkerUrl() {
+  return getWorkerEndpointUrl('/admin/codes');
+}

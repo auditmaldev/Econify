@@ -5,11 +5,14 @@
  *   GET  /health          -> Health check
  *   POST /stripe-webhook  -> Stripe subscription webhook -> updates Neon profiles.plan
  *   POST /tutor           -> Pro-only AP Econ AI Tutor (verifies Neon JWT + plan='pro', proxies Gemini 3.5 Flash)
+ *   POST /redeem-code     -> Redeems a revocable lifetime Pro invite code (verifies Neon JWT)
+ *   POST /admin/codes     -> Owner-only code manager (list, create, revoke, restore via X-Admin-Secret)
  *
  * Cloudflare Worker Secrets (Settings -> Variables and Secrets -> Add Encrypted Secret):
  *   - STRIPE_WEBHOOK_SECRET : whsec_... (from Stripe Developers -> Webhooks)
  *   - NEON_DATABASE_URL     : postgresql://... (from Neon Console -> Connect)
  *   - GEMINI_API_KEY        : Your Google AI Studio Gemini API key (NEVER commit to git!)
+ *   - ADMIN_SECRET          : Your private owner passcode for managing/revoking Pro invite codes
  */
 
 const SIGNATURE_TOLERANCE_SEC = 300;
@@ -19,7 +22,7 @@ const GEMINI_MODEL = 'gemini-3.5-flash';
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Secret'
 };
 
 function jsonResponse(obj, status = 200, extraHeaders = {}) {
@@ -202,6 +205,269 @@ async function handleTutorRequest(request, env) {
   return jsonResponse({ reply }, 200, CORS_HEADERS);
 }
 
+function normalizePromoCode(raw) {
+  return String(raw || '').trim().toUpperCase();
+}
+
+function isValidPromoCode(code) {
+  return /^[A-Z0-9][A-Z0-9_-]{2,39}$/.test(code);
+}
+
+async function verifyNeonUserJwt(jwt) {
+  if (!jwt || jwt.split('.').length !== 3) {
+    return { ok: false, status: 401, error: 'Missing or invalid session token. Please sign in again.' };
+  }
+  const res = await fetch(`${NEON_DATA_API_BASE}/profiles?select=id,email,plan,promo_code,stripe_subscription_id&limit=1`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${jwt}`,
+      Accept: 'application/json'
+    }
+  });
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, status: 401, error: 'Your session expired. Please sign in again.' };
+  }
+  if (!res.ok) {
+    return { ok: false, status: 502, error: 'Could not verify your Econify account.' };
+  }
+  const rows = await res.json().catch(() => []);
+  const profile = Array.isArray(rows) ? rows[0] : null;
+  if (!profile || !profile.id) {
+    return { ok: false, status: 404, error: 'Account profile not initialized yet. Refresh the page and try again.' };
+  }
+  return { ok: true, profile };
+}
+
+async function handleRedeemCode(request, env) {
+  if (!env.NEON_DATABASE_URL) {
+    return jsonResponse({ error: 'Server database connection is not configured.' }, 503, CORS_HEADERS);
+  }
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const check = await verifyNeonUserJwt(jwt);
+  if (!check.ok) {
+    return jsonResponse({ error: check.error }, check.status, CORS_HEADERS);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON payload.' }, 400, CORS_HEADERS);
+  }
+
+  const code = normalizePromoCode(body?.code);
+  if (!isValidPromoCode(code)) {
+    return jsonResponse(
+      { error: 'Enter a valid invite code (3–40 letters, numbers, hyphens, or underscores).' },
+      400,
+      CORS_HEADERS
+    );
+  }
+
+  const { profile } = check;
+  if (profile.plan === 'pro' && profile.promo_code === code) {
+    return jsonResponse(
+      { ok: true, alreadyPro: true, code, message: 'You already have Econify Pro unlocked with this code.' },
+      200,
+      CORS_HEADERS
+    );
+  }
+
+  try {
+    const claimed = await neonSql(
+      env.NEON_DATABASE_URL,
+      `update public.promo_codes
+       set uses_count = uses_count + 1
+       where code = $1
+         and revoked = false
+         and (max_uses is null or uses_count < max_uses)
+       returning code, note, max_uses, uses_count`,
+      [code]
+    );
+
+    const claimedRow = Array.isArray(claimed?.rows) ? claimed.rows[0] : null;
+    if (!claimedRow) {
+      const lookup = await neonSql(
+        env.NEON_DATABASE_URL,
+        `select code, revoked, max_uses, uses_count from public.promo_codes where code = $1`,
+        [code]
+      );
+      const existing = Array.isArray(lookup?.rows) ? lookup.rows[0] : null;
+      if (!existing) {
+        return jsonResponse({ error: 'That invite code does not exist.' }, 404, CORS_HEADERS);
+      }
+      if (existing.revoked) {
+        return jsonResponse({ error: 'That invite code has been revoked.' }, 403, CORS_HEADERS);
+      }
+      return jsonResponse({ error: 'That invite code has reached its maximum number of uses.' }, 403, CORS_HEADERS);
+    }
+
+    await neonSql(
+      env.NEON_DATABASE_URL,
+      `update public.profiles
+       set plan = 'pro',
+           promo_code = $2,
+           updated_at = now()
+       where id = $1`,
+      [profile.id, code]
+    );
+
+    return jsonResponse(
+      { ok: true, code, message: 'Lifetime Econify Pro unlocked! Welcome to Pro.' },
+      200,
+      CORS_HEADERS
+    );
+  } catch (err) {
+    return jsonResponse({ error: `Could not redeem code: ${err.message}` }, 500, CORS_HEADERS);
+  }
+}
+
+async function handleAdminCodes(request, env) {
+  if (!env.ADMIN_SECRET) {
+    return jsonResponse(
+      { error: 'Admin Code Manager is not activated yet. Add ADMIN_SECRET as an encrypted secret in your Cloudflare Worker settings.' },
+      503,
+      CORS_HEADERS
+    );
+  }
+  if (!env.NEON_DATABASE_URL) {
+    return jsonResponse({ error: 'Server database connection is not configured.' }, 503, CORS_HEADERS);
+  }
+
+  const providedSecret = (request.headers.get('X-Admin-Secret') || '').trim();
+  if (!providedSecret || !timingSafeEqualHex(providedSecret, String(env.ADMIN_SECRET).trim())) {
+    return jsonResponse({ error: 'Invalid admin passcode.' }, 401, CORS_HEADERS);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON payload.' }, 400, CORS_HEADERS);
+  }
+
+  const action = String(body?.action || 'list').trim().toLowerCase();
+
+  try {
+    if (action === 'list') {
+      const res = await neonSql(
+        env.NEON_DATABASE_URL,
+        `select c.code,
+                c.note,
+                c.max_uses,
+                c.uses_count,
+                c.revoked,
+                c.created_at,
+                c.revoked_at,
+                (select count(*)::int from public.profiles p where p.promo_code = c.code and p.plan = 'pro') as active_users
+         from public.promo_codes c
+         order by c.revoked asc, c.created_at desc`
+      );
+      return jsonResponse({ ok: true, codes: res?.rows || [] }, 200, CORS_HEADERS);
+    }
+
+    if (action === 'create') {
+      const code = normalizePromoCode(body?.code);
+      if (!isValidPromoCode(code)) {
+        return jsonResponse(
+          { error: 'Code must be 3–40 characters using A–Z, 0–9, hyphens, or underscores.' },
+          400,
+          CORS_HEADERS
+        );
+      }
+      const note = String(body?.note || '').trim().slice(0, 160);
+      let maxUses = null;
+      if (body?.maxUses !== null && body?.maxUses !== undefined && String(body.maxUses).trim() !== '') {
+        const parsed = Number.parseInt(String(body.maxUses), 10);
+        if (!Number.isFinite(parsed) || parsed < 1) {
+          return jsonResponse({ error: 'Max uses must be a whole number of 1 or higher (or blank for unlimited).' }, 400, CORS_HEADERS);
+        }
+        maxUses = parsed;
+      }
+
+      const inserted = await neonSql(
+        env.NEON_DATABASE_URL,
+        `insert into public.promo_codes (code, note, max_uses)
+         values ($1, $2, $3)
+         on conflict (code) do nothing
+         returning code, note, max_uses, uses_count, revoked, created_at, revoked_at`,
+        [code, note, maxUses]
+      );
+      const row = Array.isArray(inserted?.rows) ? inserted.rows[0] : null;
+      if (!row) {
+        return jsonResponse({ error: `Code "${code}" already exists.` }, 409, CORS_HEADERS);
+      }
+      return jsonResponse({ ok: true, code: { ...row, active_users: 0 } }, 201, CORS_HEADERS);
+    }
+
+    if (action === 'revoke') {
+      const code = normalizePromoCode(body?.code);
+      if (!code) {
+        return jsonResponse({ error: 'Missing code to revoke.' }, 400, CORS_HEADERS);
+      }
+
+      const revokedRes = await neonSql(
+        env.NEON_DATABASE_URL,
+        `update public.promo_codes
+         set revoked = true,
+             revoked_at = now()
+         where code = $1
+         returning code, revoked, revoked_at`,
+        [code]
+      );
+      if (!Array.isArray(revokedRes?.rows) || !revokedRes.rows.length) {
+        return jsonResponse({ error: `Code "${code}" not found.` }, 404, CORS_HEADERS);
+      }
+
+      const downgraded = await neonSql(
+        env.NEON_DATABASE_URL,
+        `update public.profiles
+         set plan = case when stripe_subscription_id is not null then 'pro' else 'free' end,
+             promo_code = null,
+             updated_at = now()
+         where promo_code = $1
+         returning id`,
+        [code]
+      );
+      const affectedCount = Array.isArray(downgraded?.rows) ? downgraded.rows.length : 0;
+
+      return jsonResponse(
+        { ok: true, code, revoked: true, downgradedUsers: affectedCount },
+        200,
+        CORS_HEADERS
+      );
+    }
+
+    if (action === 'restore') {
+      const code = normalizePromoCode(body?.code);
+      if (!code) {
+        return jsonResponse({ error: 'Missing code to restore.' }, 400, CORS_HEADERS);
+      }
+
+      const restoredRes = await neonSql(
+        env.NEON_DATABASE_URL,
+        `update public.promo_codes
+         set revoked = false,
+             revoked_at = null
+         where code = $1
+         returning code, revoked`,
+        [code]
+      );
+      if (!Array.isArray(restoredRes?.rows) || !restoredRes.rows.length) {
+        return jsonResponse({ error: `Code "${code}" not found.` }, 404, CORS_HEADERS);
+      }
+
+      return jsonResponse({ ok: true, code, revoked: false }, 200, CORS_HEADERS);
+    }
+
+    return jsonResponse({ error: `Unknown admin action: ${action}` }, 400, CORS_HEADERS);
+  } catch (err) {
+    return jsonResponse({ error: `Admin code operation failed: ${err.message}` }, 500, CORS_HEADERS);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -214,12 +480,21 @@ export default {
       return jsonResponse({
         ok: true,
         service: 'econify-stripe-webhook',
-        tutorEnabled: Boolean(env.GEMINI_API_KEY)
+        tutorEnabled: Boolean(env.GEMINI_API_KEY),
+        promoAdminEnabled: Boolean(env.ADMIN_SECRET)
       }, 200, CORS_HEADERS);
     }
 
     if (request.method === 'POST' && url.pathname === '/tutor') {
       return handleTutorRequest(request, env);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/redeem-code') {
+      return handleRedeemCode(request, env);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/admin/codes') {
+      return handleAdminCodes(request, env);
     }
 
     if (request.method !== 'POST') {
@@ -283,7 +558,7 @@ export default {
           await neonSql(
             env.NEON_DATABASE_URL,
             `update public.profiles
-             set plan = $1,
+             set plan = case when promo_code is not null then 'pro' else $1 end,
                  stripe_subscription_id = coalesce(nullif($2, ''), stripe_subscription_id),
                  updated_at = now()
              where ($3 <> '' and stripe_customer_id = $3)
@@ -299,7 +574,7 @@ export default {
           await neonSql(
             env.NEON_DATABASE_URL,
             `update public.profiles
-             set plan = 'free',
+             set plan = case when promo_code is not null then 'pro' else 'free' end,
                  stripe_subscription_id = null,
                  updated_at = now()
              where ($1 <> '' and stripe_customer_id = $1)

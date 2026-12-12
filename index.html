@@ -709,6 +709,18 @@
             <span>Instant unlock on return</span>
           </div>
 
+          <div class="promo-redeem-box">
+            <div class="promo-redeem-head">
+              <span class="promo-redeem-title">Have a Pro Invite Code?</span>
+              <span class="promo-redeem-sub">Unlock lifetime Econify Pro instantly</span>
+            </div>
+            <form id="promo-redeem-form" class="promo-redeem-form" novalidate>
+              <input id="promo-code-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Enter code (e.g. ECONIFY-VIP)" aria-label="Pro invite code" />
+              <button id="btn-redeem-promo" class="tool-btn promo-redeem-btn" type="submit">Redeem Code</button>
+            </form>
+            <div id="promo-redeem-status" class="promo-redeem-status hidden" role="status" aria-live="polite"></div>
+          </div>
+
           <div id="onb-pro-notice" class="onb-pro-notice hidden">
             <strong id="onb-pro-notice-title">Stripe checkout links not configured yet.</strong>
             <span id="onb-pro-notice-text">Add your Stripe Payment Link URLs in <code>js/billingConfig.js</code> to activate live checkout.</span>
@@ -1017,6 +1029,64 @@
             <button id="btn-card-next" class="tool-btn" type="button">Next →</button>
           </div>
         </section>
+      </div>
+    </div>
+
+    <!-- Modal: Owner Pro Invite Code Manager (opened via #codes) -->
+    <div id="admin-codes-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="admin-codes-title">
+      <div class="modal-card admin-codes-card">
+        <div class="modal-header">
+          <div class="admin-codes-title-wrap">
+            <span class="pro-study-badge">OWNER</span>
+            <h3 id="admin-codes-title">Pro Invite Codes</h3>
+          </div>
+          <button id="btn-close-admin-codes" class="icon-btn" type="button" aria-label="Close Pro Invite Codes">✕</button>
+        </div>
+
+        <div id="admin-codes-lock" class="admin-codes-lock">
+          <p class="modal-desc">Enter your private <code>ADMIN_SECRET</code> passcode from Cloudflare Worker settings to create, view, or revoke lifetime Pro codes.</p>
+          <form id="admin-secret-form" class="admin-secret-form">
+            <input id="admin-secret-input" type="password" autocomplete="current-password" placeholder="Enter ADMIN_SECRET passcode..." required />
+            <button id="btn-admin-unlock" class="primary-btn" type="submit">Unlock</button>
+          </form>
+          <div id="admin-lock-error" class="auth-alert is-error hidden" role="alert"></div>
+        </div>
+
+        <div id="admin-codes-panel" class="admin-codes-panel hidden">
+          <form id="admin-create-code-form" class="admin-create-form">
+            <div class="admin-create-row">
+              <label class="auth-field">
+                <span>Invite Code</span>
+                <div class="admin-code-gen-wrap">
+                  <input id="admin-new-code" type="text" maxlength="40" placeholder="e.g. ECON-LIFETIME" required />
+                  <button id="btn-admin-gen-code" class="mini-btn" type="button" title="Generate a random code">Random</button>
+                </div>
+              </label>
+              <label class="auth-field admin-max-uses-field">
+                <span>Max Uses (blank = ∞)</span>
+                <input id="admin-new-max-uses" type="number" min="1" step="1" placeholder="Unlimited" />
+              </label>
+            </div>
+            <div class="admin-create-row">
+              <label class="auth-field">
+                <span>Private Note (optional)</span>
+                <input id="admin-new-note" type="text" maxlength="160" placeholder="e.g. Friends &amp; family, AP Econ class..." />
+              </label>
+              <button id="btn-admin-create-code" class="primary-btn admin-create-submit" type="submit">Create Code</button>
+            </div>
+          </form>
+
+          <div id="admin-codes-status" class="auth-alert is-info hidden" role="status"></div>
+
+          <div class="admin-codes-list-head">
+            <span>All Codes</span>
+            <div class="admin-codes-head-actions">
+              <button id="btn-admin-refresh" class="mini-btn" type="button">Refresh</button>
+              <button id="btn-admin-lock" class="mini-btn" type="button">Lock</button>
+            </div>
+          </div>
+          <div id="admin-codes-list" class="admin-codes-list"></div>
+        </div>
       </div>
     </div>
 

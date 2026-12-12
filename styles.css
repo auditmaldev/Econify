@@ -6579,3 +6579,328 @@ body.is-pro-user .pro-study-dock {
     opacity: 0.11;
   }
 }
+
+/* ================================================================
+ * LIFETIME PRO INVITE CODE REDEMPTION & OWNER CODE MANAGER MODAL
+ * ================================================================ */
+.promo-redeem-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promo-redeem-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.promo-redeem-title {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--text-main);
+}
+
+.promo-redeem-sub {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.promo-redeem-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.promo-redeem-form input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.promo-redeem-form input::placeholder {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.promo-redeem-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.promo-redeem-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.promo-redeem-status {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+
+.promo-redeem-status.is-error {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .promo-redeem-status.is-error,
+[data-theme="gold"] .promo-redeem-status.is-error {
+  color: #fca5a5;
+}
+
+.promo-redeem-status.is-success {
+  background: rgba(22, 163, 74, 0.12);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #15803d;
+}
+
+[data-theme="dark"] .promo-redeem-status.is-success,
+[data-theme="gold"] .promo-redeem-status.is-success {
+  color: #86efac;
+}
+
+/* Owner Pro Invite Code Manager Modal (#codes) */
+.admin-codes-card {
+  max-width: 620px;
+  max-height: 88vh;
+  padding: 18px 20px;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.admin-codes-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.admin-codes-lock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-secret-form {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-secret-form input {
+  flex: 1;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.admin-secret-form input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+
+.admin-codes-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.admin-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+}
+
+.admin-create-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.admin-create-row > .auth-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-max-uses-field {
+  flex: 0 0 148px !important;
+}
+
+.admin-code-gen-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-code-gen-wrap input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.admin-create-submit {
+  height: 36px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.admin-codes-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+}
+
+.admin-codes-head-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.admin-codes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.admin-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.admin-code-row.is-revoked {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.admin-code-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-code-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.admin-code-value {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: 0.03em;
+}
+
+.admin-code-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.admin-code-pill.is-active {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, 0.35);
+}
+
+.admin-code-pill.is-revoked {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+  border: 1px solid rgba(220, 38, 38, 0.32);
+}
+
+[data-theme="dark"] .admin-code-pill.is-active,
+[data-theme="gold"] .admin-code-pill.is-active {
+  color: #86efac;
+}
+
+[data-theme="dark"] .admin-code-pill.is-revoked,
+[data-theme="gold"] .admin-code-pill.is-revoked {
+  color: #fca5a5;
+}
+
+.admin-code-meta {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  line-height: 1.35;
+}
+
+.admin-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .promo-redeem-form,
+  .admin-create-row,
+  .admin-code-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-max-uses-field {
+    flex: 1 1 auto !important;
+  }
+  .admin-code-actions {
+    justify-content: flex-end;
+  }
+}

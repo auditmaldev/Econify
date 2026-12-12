@@ -28,7 +28,9 @@ import {
   FREE_SAVED_GRAPH_LIMIT,
   isBillingConfigured,
   getStripeCheckoutUrl,
-  getStripePortalUrl
+  getStripePortalUrl,
+  getRedeemCodeWorkerUrl,
+  getAdminCodesWorkerUrl
 } from './billingConfig.js';
 import { initProStudy } from './proStudy.js';
 
@@ -1671,6 +1673,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeToolsMenu();
     closeAccountMenu();
+    if (elAdminCodesModal && !elAdminCodesModal.classList.contains('hidden')) {
+      closeAdminCodesModal();
+      return;
+    }
     const elProStudyModal = document.getElementById('pro-study-modal');
     if (elProStudyModal && !elProStudyModal.classList.contains('hidden')) {
       proStudy.closeStudyHub();
@@ -2464,6 +2470,11 @@ function handleRoute() {
     showHome();
     return;
   }
+  if (routePath === 'codes') {
+    showHome();
+    openAdminCodesModal();
+    return;
+  }
   if (routePath === 'whiteboard') {
     showWorkspace();
     setWorkspaceMode('whiteboard');
@@ -3147,6 +3158,7 @@ function checkInteractiveTourProgress() {
 
 let selectedBillingInterval = 'monthly'; // 'monthly' | 'yearly'
 let openCheckoutAfterAuth = false;
+let pendingPromoCodeAfterAuth = '';
 let pendingCheckoutReturn = false;
 let pendingPortalReturn = false;
 
@@ -3303,6 +3315,7 @@ function openPlansModal() {
   dismissInteractiveTour(false);
   if (!elOnboardingModal) return;
   if (elOnbProNotice) elOnbProNotice.classList.add('hidden');
+  setPromoRedeemStatus('');
   updateProPlanCardUI();
   elOnboardingModal.classList.remove('hidden');
 }
@@ -3373,6 +3386,377 @@ document.getElementById('btn-pro-continue-free')?.addEventListener('click', () =
 
 document.getElementById('btn-open-tour')?.addEventListener('click', () => startInteractiveTour(1));
 document.getElementById('btn-open-plans')?.addEventListener('click', () => openPlansModal());
+
+/* ================================================================
+ * LIFETIME PRO PROMO CODES & OWNER CODE MANAGER (#codes)
+ * ================================================================ */
+const elPromoRedeemForm = document.getElementById('promo-redeem-form');
+const elPromoCodeInput = document.getElementById('promo-code-input');
+const btnRedeemPromo = document.getElementById('btn-redeem-promo');
+const elPromoRedeemStatus = document.getElementById('promo-redeem-status');
+
+function setPromoRedeemStatus(message = '', tone = '') {
+  if (!elPromoRedeemStatus) return;
+  elPromoRedeemStatus.textContent = message;
+  elPromoRedeemStatus.classList.remove('hidden', 'is-error', 'is-success');
+  if (!message) {
+    elPromoRedeemStatus.classList.add('hidden');
+    return;
+  }
+  if (tone) elPromoRedeemStatus.classList.add(tone);
+}
+
+async function redeemPromoCode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) {
+    setPromoRedeemStatus('Enter a promo or invite code first.', 'is-error');
+    elPromoCodeInput?.focus();
+    return;
+  }
+
+  const auth = getAuthState();
+  if (!auth.signedIn) {
+    pendingPromoCodeAfterAuth = code;
+    closePlansModal(false);
+    openAuthModal('signup');
+    showToast('Create or sign in to your Econify account to apply your Pro code.');
+    return;
+  }
+
+  const workerUrl = getRedeemCodeWorkerUrl();
+  if (!workerUrl) {
+    setPromoRedeemStatus('Promo code service is not configured yet.', 'is-error');
+    return;
+  }
+
+  const token = await getAccessToken();
+  if (!token) {
+    pendingPromoCodeAfterAuth = code;
+    closePlansModal(false);
+    openAuthModal('signin');
+    showToast('Please sign in again to redeem your Pro code.');
+    return;
+  }
+
+  if (btnRedeemPromo) btnRedeemPromo.disabled = true;
+  setPromoRedeemStatus('Applying code...');
+
+  try {
+    const res = await fetch(workerUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ code })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errMsg = data?.error || 'Could not redeem that code.';
+      setPromoRedeemStatus(errMsg, 'is-error');
+      if (elOnboardingModal?.classList.contains('hidden')) {
+        openPlansModal();
+        if (elPromoCodeInput) elPromoCodeInput.value = code;
+        setPromoRedeemStatus(errMsg, 'is-error');
+      }
+      return;
+    }
+
+    if (elPromoCodeInput) elPromoCodeInput.value = '';
+    setPromoRedeemStatus(data?.message || 'Lifetime Econify Pro unlocked!', 'is-success');
+    await fetchProfile();
+    closePlansModal(true);
+    const uid = getAuthState().user?.id || 'pro';
+    if (!maybeBootFirstTimeProTour(uid)) openProWelcomeModal();
+    showToast(data?.message || 'Lifetime Econify Pro unlocked!');
+  } catch {
+    setPromoRedeemStatus('Network error while checking code. Please try again.', 'is-error');
+  } finally {
+    if (btnRedeemPromo) btnRedeemPromo.disabled = false;
+  }
+}
+
+elPromoRedeemForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  redeemPromoCode(elPromoCodeInput?.value || '');
+});
+
+const ADMIN_SECRET_SESSION_KEY = 'econify_admin_codes_secret_v1';
+const elAdminCodesModal = document.getElementById('admin-codes-modal');
+const elAdminCodesLock = document.getElementById('admin-codes-lock');
+const elAdminSecretForm = document.getElementById('admin-secret-form');
+const elAdminSecretInput = document.getElementById('admin-secret-input');
+const btnAdminUnlock = document.getElementById('btn-admin-unlock');
+const elAdminLockError = document.getElementById('admin-lock-error');
+const elAdminCodesPanel = document.getElementById('admin-codes-panel');
+const elAdminCreateForm = document.getElementById('admin-create-code-form');
+const elAdminNewCode = document.getElementById('admin-new-code');
+const btnAdminGenCode = document.getElementById('btn-admin-gen-code');
+const elAdminNewMaxUses = document.getElementById('admin-new-max-uses');
+const elAdminNewNote = document.getElementById('admin-new-note');
+const btnAdminCreateCode = document.getElementById('btn-admin-create-code');
+const elAdminCodesStatus = document.getElementById('admin-codes-status');
+const btnAdminRefresh = document.getElementById('btn-admin-refresh');
+const btnAdminLock = document.getElementById('btn-admin-lock');
+const elAdminCodesList = document.getElementById('admin-codes-list');
+
+function getAdminSecret() {
+  try { return window.sessionStorage.getItem(ADMIN_SECRET_SESSION_KEY) || ''; } catch { return ''; }
+}
+
+function setAdminSecret(val) {
+  try {
+    if (val) window.sessionStorage.setItem(ADMIN_SECRET_SESSION_KEY, val);
+    else window.sessionStorage.removeItem(ADMIN_SECRET_SESSION_KEY);
+  } catch { /* ignore private mode */ }
+}
+
+function setAdminCodesStatus(message = '', tone = '') {
+  if (!elAdminCodesStatus) return;
+  elAdminCodesStatus.textContent = message;
+  elAdminCodesStatus.classList.remove('hidden', 'is-error', 'is-success');
+  if (!message) {
+    elAdminCodesStatus.classList.add('hidden');
+    return;
+  }
+  if (tone) elAdminCodesStatus.classList.add(tone);
+}
+
+function showAdminLockScreen(errorMsg = '') {
+  if (elAdminCodesPanel) elAdminCodesPanel.classList.add('hidden');
+  if (elAdminCodesLock) elAdminCodesLock.classList.remove('hidden');
+  if (elAdminLockError) {
+    elAdminLockError.textContent = errorMsg;
+    elAdminLockError.classList.toggle('hidden', !errorMsg);
+  }
+  setTimeout(() => elAdminSecretInput?.focus(), 30);
+}
+
+function showAdminManagerPanel() {
+  if (elAdminCodesLock) elAdminCodesLock.classList.add('hidden');
+  if (elAdminCodesPanel) elAdminCodesPanel.classList.remove('hidden');
+  if (elAdminLockError) elAdminLockError.classList.add('hidden');
+}
+
+async function callAdminCodesApi(payload, secretOverride = '') {
+  const workerUrl = getAdminCodesWorkerUrl();
+  if (!workerUrl) throw new Error('Admin codes worker URL is not configured.');
+  const secret = (secretOverride || getAdminSecret()).trim();
+  if (!secret) throw new Error('Enter your admin passcode to unlock.');
+
+  const res = await fetch(workerUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Admin-Secret': secret
+    },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403) {
+    setAdminSecret('');
+    showAdminLockScreen(data?.error || 'Invalid admin passcode.');
+    throw new Error(data?.error || 'Invalid admin passcode.');
+  }
+  if (!res.ok) {
+    throw new Error(data?.error || `Request failed (${res.status}).`);
+  }
+  return data;
+}
+
+function generateRandomPromoCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(6);
+  if (window.crypto?.getRandomValues) { window.crypto.getRandomValues(bytes); }
+  else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  let suffix = '';
+  for (let i = 0; i < bytes.length; i++) suffix += alphabet[bytes[i] % alphabet.length];
+  return `ECONIFY-${suffix}`;
+}
+
+function renderAdminCodesList(codes) {
+  if (!elAdminCodesList) return;
+  const list = Array.isArray(codes) ? codes : [];
+  if (!list.length) {
+    elAdminCodesList.innerHTML = '<div class="cmd-empty">No promo codes yet. Create your first Lifetime Pro code above.</div>';
+    return;
+  }
+  elAdminCodesList.innerHTML = list.map((c) => {
+    const isRevoked = Boolean(c.revoked);
+    const usesText = c.max_uses ? `${c.uses_count ?? 0} / ${c.max_uses} redeemed` : `${c.uses_count ?? 0} redeemed (unlimited)`;
+    const activeText = `${c.active_users ?? 0} active Pro`;
+    const notePart = c.note ? ` · ${escapeHtml(c.note)}` : '';
+    return `
+      <div class="admin-code-row ${isRevoked ? 'is-revoked' : ''}">
+        <div class="admin-code-main">
+          <div class="admin-code-top">
+            <code class="admin-code-value">${escapeHtml(c.code)}</code>
+            <span class="admin-code-pill ${isRevoked ? 'is-revoked' : 'is-active'}">${isRevoked ? 'Revoked' : 'Active'}</span>
+          </div>
+          <div class="admin-code-meta">${escapeHtml(activeText)} · ${escapeHtml(usesText)}${notePart}</div>
+        </div>
+        <div class="admin-code-actions">
+          <button type="button" class="mini-btn" data-copy-code="${escapeHtml(c.code)}">Copy</button>
+          ${isRevoked
+            ? `<button type="button" class="mini-btn" data-restore-code="${escapeHtml(c.code)}">Restore</button>`
+            : `<button type="button" class="mini-btn dropdown-danger" data-revoke-code="${escapeHtml(c.code)}">Revoke</button>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  elAdminCodesList.querySelectorAll('[data-copy-code]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.copyCode || '';
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast(`Copied ${code}`);
+      } catch {
+        window.prompt('Copy promo code:', code);
+      }
+    });
+  });
+
+  elAdminCodesList.querySelectorAll('[data-revoke-code]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.revokeCode || '';
+      if (!window.confirm(`Revoke ${code}?\n\nNo one else can redeem it, and any non-paying user who redeemed ${code} will be downgraded back to Free immediately.`)) return;
+      btn.disabled = true;
+      setAdminCodesStatus('');
+      try {
+        const data = await callAdminCodesApi({ action: 'revoke', code });
+        const count = Number(data?.downgradedUsers || 0);
+        setAdminCodesStatus(`Revoked ${code} (${count} user${count === 1 ? '' : 's'} downgraded to Free).`, 'is-success');
+        await refreshAdminCodesList();
+        if (getAuthState().signedIn) await fetchProfile();
+      } catch (err) {
+        setAdminCodesStatus(err.message || 'Could not revoke code.', 'is-error');
+        btn.disabled = false;
+      }
+    });
+  });
+
+  elAdminCodesList.querySelectorAll('[data-restore-code]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.restoreCode || '';
+      btn.disabled = true;
+      setAdminCodesStatus('');
+      try {
+        await callAdminCodesApi({ action: 'restore', code });
+        setAdminCodesStatus(`Restored ${code} — it can be redeemed again.`, 'is-success');
+        await refreshAdminCodesList();
+      } catch (err) {
+        setAdminCodesStatus(err.message || 'Could not restore code.', 'is-error');
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+async function refreshAdminCodesList() {
+  if (!elAdminCodesList) return;
+  elAdminCodesList.innerHTML = '<div class="cmd-empty">Loading promo codes...</div>';
+  try {
+    const data = await callAdminCodesApi({ action: 'list' });
+    renderAdminCodesList(data?.codes || []);
+  } catch (err) {
+    elAdminCodesList.innerHTML = '';
+    setAdminCodesStatus(err.message || 'Could not load promo codes.', 'is-error');
+  }
+}
+
+function openAdminCodesModal() {
+  if (!elAdminCodesModal) return;
+  setAdminCodesStatus('');
+  elAdminCodesModal.classList.remove('hidden');
+  if (getAdminSecret()) {
+    showAdminManagerPanel();
+    refreshAdminCodesList();
+  } else {
+    showAdminLockScreen('');
+  }
+}
+
+function closeAdminCodesModal() {
+  if (elAdminCodesModal) elAdminCodesModal.classList.add('hidden');
+  if (window.location.hash === '#codes') {
+    history.replaceState(null, '', '#home');
+  }
+}
+
+document.getElementById('btn-close-admin-codes')?.addEventListener('click', closeAdminCodesModal);
+elAdminCodesModal?.addEventListener('click', (e) => {
+  if (e.target === elAdminCodesModal) closeAdminCodesModal();
+});
+
+elAdminSecretForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const secret = (elAdminSecretInput?.value || '').trim();
+  if (!secret) {
+    showAdminLockScreen('Enter your admin passcode.');
+    return;
+  }
+  if (btnAdminUnlock) btnAdminUnlock.disabled = true;
+  if (elAdminLockError) elAdminLockError.classList.add('hidden');
+  try {
+    const data = await callAdminCodesApi({ action: 'list' }, secret);
+    setAdminSecret(secret);
+    if (elAdminSecretInput) elAdminSecretInput.value = '';
+    showAdminManagerPanel();
+    renderAdminCodesList(data?.codes || []);
+  } catch (err) {
+    showAdminLockScreen(err.message || 'Could not unlock.');
+  } finally {
+    if (btnAdminUnlock) btnAdminUnlock.disabled = false;
+  }
+});
+
+btnAdminGenCode?.addEventListener('click', () => {
+  if (elAdminNewCode) {
+    elAdminNewCode.value = generateRandomPromoCode();
+    elAdminNewCode.focus();
+  }
+});
+
+btnAdminRefresh?.addEventListener('click', () => {
+  setAdminCodesStatus('');
+  refreshAdminCodesList();
+});
+
+btnAdminLock?.addEventListener('click', () => {
+  setAdminSecret('');
+  setAdminCodesStatus('');
+  showAdminLockScreen('');
+});
+
+elAdminCreateForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  setAdminCodesStatus('');
+  const code = (elAdminNewCode?.value || '').trim().toUpperCase();
+  const rawMax = (elAdminNewMaxUses?.value || '').trim();
+  const maxUses = rawMax ? Number(rawMax) : null;
+  const note = (elAdminNewNote?.value || '').trim();
+
+  if (!code) {
+    setAdminCodesStatus('Enter a code or click Random.', 'is-error');
+    return;
+  }
+  if (btnAdminCreateCode) btnAdminCreateCode.disabled = true;
+  try {
+    await callAdminCodesApi({ action: 'create', code, maxUses, note });
+    if (elAdminNewCode) elAdminNewCode.value = '';
+    if (elAdminNewMaxUses) elAdminNewMaxUses.value = '';
+    if (elAdminNewNote) elAdminNewNote.value = '';
+    setAdminCodesStatus(`Created ${code}! Hand it out — anyone who redeems it gets Lifetime Pro.`, 'is-success');
+    await refreshAdminCodesList();
+  } catch (err) {
+    setAdminCodesStatus(err.message || 'Could not create code.', 'is-error');
+  } finally {
+    if (btnAdminCreateCode) btnAdminCreateCode.disabled = false;
+  }
+});
 
 /* ================================================================
  * PERSISTENT ACCOUNTS, AUTH MODAL & CLOUD-SAVED GRAPHS
@@ -3872,10 +4256,13 @@ elAuthForm?.addEventListener('submit', async (e) => {
       }
       const shouldOpenSaved = openSavedAfterAuth;
       const shouldCheckout = openCheckoutAfterAuth;
+      const pendingPromo = pendingPromoCodeAfterAuth;
       openCheckoutAfterAuth = false;
+      pendingPromoCodeAfterAuth = '';
       closeAuthModal();
       showToast('Signed in to Econify!');
-      if (shouldCheckout) launchProCheckout();
+      if (pendingPromo) redeemPromoCode(pendingPromo);
+      else if (shouldCheckout) launchProCheckout();
       else if (shouldOpenSaved) openSavedGraphsModal(false);
     } else if (authMode === 'signup') {
       const pw = elAuthPassword.value;
@@ -3892,10 +4279,13 @@ elAuthForm?.addEventListener('submit', async (e) => {
         pendingVerifyPassword = '';
         const shouldOpenSaved = openSavedAfterAuth;
         const shouldCheckout = openCheckoutAfterAuth;
+        const pendingPromo = pendingPromoCodeAfterAuth;
         openCheckoutAfterAuth = false;
+        pendingPromoCodeAfterAuth = '';
         closeAuthModal();
         showToast('Welcome to Econify!');
-        if (shouldCheckout) launchProCheckout();
+        if (pendingPromo) redeemPromoCode(pendingPromo);
+        else if (shouldCheckout) launchProCheckout();
         else if (shouldOpenSaved) openSavedGraphsModal(false);
       }
     } else if (authMode === 'verify') {
@@ -3906,10 +4296,13 @@ elAuthForm?.addEventListener('submit', async (e) => {
       pendingVerifyPassword = '';
       const shouldOpenSaved = openSavedAfterAuth;
       const shouldCheckout = openCheckoutAfterAuth;
+      const pendingPromo = pendingPromoCodeAfterAuth;
       openCheckoutAfterAuth = false;
+      pendingPromoCodeAfterAuth = '';
       closeAuthModal();
       showToast('Email verified — welcome to Econify!');
-      if (shouldCheckout) launchProCheckout();
+      if (pendingPromo) redeemPromoCode(pendingPromo);
+      else if (shouldCheckout) launchProCheckout();
       else if (shouldOpenSaved) openSavedGraphsModal(false);
     } else if (authMode === 'forgot') {
       await sendPasswordReset(elAuthEmail.value);

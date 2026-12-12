@@ -219,6 +219,61 @@ create trigger trg_enforce_free_saved_graph_limit
   for each row
   execute function public.enforce_free_saved_graph_limit();
 
+-- 5. Lifetime Pro Promo / Invite Codes (Revocable, Server-Managed via Cloudflare Worker)
+alter table public.profiles add column if not exists promo_code text;
+
+create index if not exists idx_profiles_promo_code
+  on public.profiles (promo_code)
+  where promo_code is not null;
+
+create table if not exists public.promo_codes (
+  code text primary key check (code ~ '^[A-Z0-9][A-Z0-9_-]{2,39}$'),
+  note text not null default '' check (char_length(note) <= 160),
+  max_uses integer check (max_uses is null or max_uses >= 1),
+  uses_count integer not null default 0 check (uses_count >= 0),
+  revoked boolean not null default false,
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz
+);
+
+-- Keep promo_codes strictly server-side (no authenticated client policies)
+alter table public.promo_codes enable row level security;
+
+-- Lock promo_code alongside plan and Stripe billing columns from client-side edits
+create or replace function public.protect_profile_columns()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if current_user = 'authenticated' then
+    if tg_op = 'INSERT' then
+      new.plan := 'free';
+      new.stripe_customer_id := null;
+      new.stripe_subscription_id := null;
+      new.promo_code := null;
+      new.created_at := now();
+    elsif tg_op = 'UPDATE' then
+      if new.plan is distinct from old.plan then
+        raise exception 'Plan changes must be processed by billing.';
+      end if;
+      if new.stripe_customer_id is distinct from old.stripe_customer_id
+         or new.stripe_subscription_id is distinct from old.stripe_subscription_id
+         or new.promo_code is distinct from old.promo_code then
+        raise exception 'Billing and promo fields are managed by Econify.';
+      end if;
+      if new.email is distinct from old.email then
+        new.email := old.email;
+      end if;
+      new.created_at := old.created_at;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
 -- Ensure the Data API authenticated role can use all tables
 grant usage on schema public to authenticated;
 grant select, insert, update on public.profiles to authenticated;
