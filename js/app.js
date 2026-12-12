@@ -3,6 +3,20 @@ import { MICRO_SIMS } from './simulators/microSims.js';
 import { MACRO_SIMS } from './simulators/macroSims.js';
 import { WhiteboardEngine } from './whiteboard.js';
 import { escapeHtml, setAxisScaleOverrides, setAxisPanHandler, resetLastPanelsMeta, getLastPanelsMeta } from './graphEngine.js';
+import {
+  initAuth,
+  onAuthChange,
+  getAuthState,
+  signIn,
+  signUp,
+  signOut,
+  sendPasswordReset,
+  updatePassword,
+  markProfileOnboardingDone,
+  listSavedGraphs,
+  saveGraph,
+  deleteSavedGraph
+} from './auth.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
 
@@ -1248,6 +1262,15 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     closeToolsMenu();
+    closeAccountMenu();
+    if (elAuthModal && !elAuthModal.classList.contains('hidden')) {
+      closeAuthModal();
+      return;
+    }
+    if (elSavedGraphsModal && !elSavedGraphsModal.classList.contains('hidden')) {
+      closeSavedGraphsModal();
+      return;
+    }
     if (elTourCoach && !elTourCoach.classList.contains('hidden')) {
       dismissInteractiveTour(true);
       return;
@@ -2009,8 +2032,9 @@ const INFO_MODAL_CONTENT = {
   privacy: {
     title: 'Privacy Policy',
     paragraphs: [
-      'Econify runs 100% locally in your browser as a static web application. We do not require an account, do not collect personal data, and do not track your graphs or whiteboard drawings on a server.',
-      'When you use Copy Shareable Link, your graph settings are encoded directly into the URL fragment (#model/...) on your own device and are never transmitted to Econify servers.',
+      'You can use all 26 Econify simulators without an account. Without signing in, your graphs and whiteboard drawings stay 100% in your browser.',
+      'If you create an optional Econify account, we store your email address, optional display name, plan tier, and any graphs you explicitly save in our managed Postgres database protected by per-user Row Level Security.',
+      'When you use Copy Shareable Link, your graph settings are encoded directly into the URL fragment (#model/...) on your own device.',
       'Standard web hosting access logs (such as IP address and browser user agent) may be retained by our hosting provider for security and reliability.'
     ]
   },
@@ -2411,7 +2435,10 @@ function openPlansModal() {
 }
 
 function closePlansModal(markSeen = true) {
-  if (markSeen) writeStorage(ONB_STORAGE_KEY, '1');
+  if (markSeen) {
+    writeStorage(ONB_STORAGE_KEY, '1');
+    markProfileOnboardingDone();
+  }
   if (elOnboardingModal) elOnboardingModal.classList.add('hidden');
 }
 
@@ -2454,9 +2481,426 @@ document.getElementById('btn-pro-continue-free')?.addEventListener('click', () =
 document.getElementById('btn-open-tour')?.addEventListener('click', () => startInteractiveTour(1));
 document.getElementById('btn-open-plans')?.addEventListener('click', () => openPlansModal());
 
+/* ================================================================
+ * PERSISTENT ACCOUNTS, AUTH MODAL & CLOUD-SAVED GRAPHS
+ * ================================================================ */
+const btnOpenAuth = document.getElementById('btn-open-auth');
+const elAccountDropdown = document.getElementById('account-dropdown');
+const btnAccountMenu = document.getElementById('btn-account-menu');
+const elAccountMenu = document.getElementById('account-menu-list');
+const elAccountAvatar = document.getElementById('account-avatar');
+const elAccountLabel = document.getElementById('account-label');
+const elAccountMenuName = document.getElementById('account-menu-name');
+const elAccountMenuEmail = document.getElementById('account-menu-email');
+const elAccountPlanBadge = document.getElementById('account-plan-badge');
+
+const elAuthModal = document.getElementById('auth-modal');
+const elAuthModalTitle = document.getElementById('auth-modal-title');
+const elAuthSetupBanner = document.getElementById('auth-setup-banner');
+const elAuthTabs = document.getElementById('auth-tabs');
+const elAuthError = document.getElementById('auth-error-msg');
+const elAuthSuccess = document.getElementById('auth-success-msg');
+const elAuthForm = document.getElementById('auth-form');
+const elAuthNameWrap = document.getElementById('auth-name-wrap');
+const elAuthDisplayName = document.getElementById('auth-display-name');
+const elAuthEmailWrap = document.getElementById('auth-email-wrap');
+const elAuthEmail = document.getElementById('auth-email');
+const elAuthPasswordWrap = document.getElementById('auth-password-wrap');
+const elAuthPasswordLabel = document.getElementById('auth-password-label');
+const elAuthPassword = document.getElementById('auth-password');
+const btnAuthSubmit = document.getElementById('btn-auth-submit');
+const btnAuthForgot = document.getElementById('btn-auth-forgot');
+const btnAuthBackSignin = document.getElementById('btn-auth-back-signin');
+
+const elSavedGraphsModal = document.getElementById('saved-graphs-modal');
+const elSaveGraphForm = document.getElementById('save-graph-form');
+const elSaveGraphTitle = document.getElementById('save-graph-title');
+const btnSaveGraphSubmit = document.getElementById('btn-save-graph-submit');
+const elSavedGraphsStatus = document.getElementById('saved-graphs-status');
+const elSavedGraphsList = document.getElementById('saved-graphs-list');
+
+let authMode = 'signin'; // 'signin' | 'signup' | 'forgot' | 'recovery'
+let openSavedAfterAuth = false;
+let cachedSavedGraphs = [];
+
+function closeAccountMenu() {
+  if (elAccountMenu) elAccountMenu.classList.add('hidden');
+  if (btnAccountMenu) btnAccountMenu.setAttribute('aria-expanded', 'false');
+}
+
+function setAuthAlerts({ error = '', success = '' } = {}) {
+  if (elAuthError) {
+    elAuthError.textContent = error;
+    elAuthError.classList.toggle('hidden', !error);
+  }
+  if (elAuthSuccess) {
+    elAuthSuccess.textContent = success;
+    elAuthSuccess.classList.toggle('hidden', !success);
+  }
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  setAuthAlerts();
+
+  const isSignIn = mode === 'signin';
+  const isSignUp = mode === 'signup';
+  const isForgot = mode === 'forgot';
+  const isRecovery = mode === 'recovery';
+
+  if (elAuthTabs) elAuthTabs.classList.toggle('hidden', isForgot || isRecovery);
+  document.querySelectorAll('#auth-tabs .auth-tab').forEach((tab) => {
+    const active = tab.dataset.authMode === mode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+
+  if (elAuthNameWrap) elAuthNameWrap.classList.toggle('hidden', !isSignUp);
+  if (elAuthEmailWrap) elAuthEmailWrap.classList.toggle('hidden', isRecovery);
+  if (elAuthPasswordWrap) elAuthPasswordWrap.classList.toggle('hidden', isForgot);
+  if (btnAuthForgot) btnAuthForgot.classList.toggle('hidden', !isSignIn);
+  if (btnAuthBackSignin) btnAuthBackSignin.classList.toggle('hidden', !isForgot);
+
+  if (elAuthPasswordLabel) {
+    elAuthPasswordLabel.textContent = isRecovery ? 'New Password' : 'Password';
+  }
+  if (elAuthPassword) {
+    elAuthPassword.autocomplete = isSignIn ? 'current-password' : 'new-password';
+    elAuthPassword.value = '';
+  }
+
+  if (elAuthModalTitle) {
+    elAuthModalTitle.textContent = isSignUp
+      ? 'Create Your Econify Account'
+      : isForgot
+        ? 'Reset Your Password'
+        : isRecovery
+          ? 'Set a New Password'
+          : 'Sign In to Econify';
+  }
+  if (btnAuthSubmit) {
+    btnAuthSubmit.textContent = isSignUp
+      ? 'Create Free Account'
+      : isForgot
+        ? 'Send Reset Email'
+        : isRecovery
+          ? 'Update Password'
+          : 'Sign In';
+  }
+}
+
+function openAuthModal(mode = 'signin') {
+  closeAccountMenu();
+  if (!elAuthModal) return;
+  const { configured } = getAuthState();
+  if (elAuthSetupBanner) elAuthSetupBanner.classList.toggle('hidden', configured);
+  setAuthMode(mode);
+  elAuthModal.classList.remove('hidden');
+  setTimeout(() => {
+    if (mode === 'recovery') elAuthPassword?.focus();
+    else elAuthEmail?.focus();
+  }, 30);
+}
+
+function closeAuthModal() {
+  openSavedAfterAuth = false;
+  if (elAuthModal) elAuthModal.classList.add('hidden');
+}
+
+function renderAccountUI(authState) {
+  const signedIn = Boolean(authState?.signedIn);
+  if (btnOpenAuth) btnOpenAuth.classList.toggle('hidden', signedIn);
+  if (elAccountDropdown) elAccountDropdown.classList.toggle('hidden', !signedIn);
+  if (!signedIn) {
+    closeAccountMenu();
+    return;
+  }
+
+  const email = authState.profile?.email || authState.user?.email || '';
+  const metaName = authState.user?.user_metadata?.display_name || '';
+  const displayName = (authState.profile?.display_name || metaName || email.split('@')[0] || 'Account').trim();
+  const initial = (displayName[0] || 'E').toUpperCase();
+  const plan = authState.profile?.plan === 'pro' ? 'pro' : 'free';
+
+  if (elAccountAvatar) elAccountAvatar.textContent = initial;
+  if (elAccountLabel) elAccountLabel.textContent = displayName;
+  if (elAccountMenuName) elAccountMenuName.textContent = displayName;
+  if (elAccountMenuEmail) elAccountMenuEmail.textContent = email;
+  if (elAccountPlanBadge) {
+    elAccountPlanBadge.textContent = plan === 'pro' ? 'Econify Pro' : 'Free Plan';
+    elAccountPlanBadge.classList.toggle('is-pro', plan === 'pro');
+  }
+}
+
+function getDefaultSaveTitle() {
+  const titleFor = (p) => p.customLabels?.title || p.customLabels?.titleMarket || MODEL_DIRECTORY.find((m) => m.simId === p.simId)?.title || p.simId;
+  if (state.compareMode && state.paneB) {
+    return `${titleFor(state)} vs ${titleFor(state.paneB)}`.slice(0, 120);
+  }
+  return titleFor(state).slice(0, 120);
+}
+
+function loadSavedGraphRecord(record) {
+  if (!record || !ALL_SIMS[record.sim_id]) {
+    showToast('Saved graph model is no longer available.');
+    return;
+  }
+  const entry = MODEL_DIRECTORY.find((m) => m.simId === record.sim_id);
+  if (!entry) return;
+
+  state.compareMode = false;
+  state.activePane = 'A';
+  syncCompareButtons();
+  document.querySelectorAll('.course-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.course === entry.courseId);
+  });
+  showWorkspace();
+  selectTopic(entry.courseId, entry.unitId, entry.topicCode, true);
+
+  const payload = record.payload && typeof record.payload === 'object' ? record.payload : {};
+  applySharePayloadToPane(state, payload);
+  if (payload.b && typeof payload.b === 'object' && typeof payload.b.id === 'string' && ALL_SIMS[payload.b.id]) {
+    state.paneB = createPaneStateForSim(payload.b.id);
+    applySharePayloadToPane(state.paneB, payload.b);
+    state.compareMode = true;
+    state.activePane = 'A';
+    syncCompareButtons();
+  }
+
+  updateSimBreadcrumb();
+  renderSidebar();
+  renderControlsPanel();
+  renderActiveSim();
+  setWorkspaceMode('sim');
+  closeSavedGraphsModal();
+  showToast(`Loaded "${record.title}"`);
+}
+
+function renderSavedGraphsList(rows) {
+  if (!elSavedGraphsList) return;
+  cachedSavedGraphs = Array.isArray(rows) ? rows : [];
+  if (!cachedSavedGraphs.length) {
+    elSavedGraphsList.innerHTML = '<div class="cmd-empty">No saved graphs yet. Save your current simulator above to access it anytime.</div>';
+    return;
+  }
+
+  elSavedGraphsList.innerHTML = cachedSavedGraphs.map((g, idx) => {
+    const modelName = MODEL_DIRECTORY.find((m) => m.simId === g.sim_id)?.title || g.sim_id;
+    const dateText = g.updated_at ? new Date(g.updated_at).toLocaleDateString() : '';
+    const compareTag = g.is_compare ? ' · Side-by-Side' : '';
+    return `
+      <div class="saved-graph-row">
+        <div class="saved-graph-info">
+          <div class="saved-graph-title">${escapeHtml(g.title)}</div>
+          <div class="saved-graph-meta">${escapeHtml(modelName)}${compareTag}${dateText ? ` · ${escapeHtml(dateText)}` : ''}</div>
+        </div>
+        <div class="saved-graph-actions">
+          <button type="button" class="mini-btn" data-load-saved="${idx}">Load</button>
+          <button type="button" class="mini-btn dropdown-danger" data-del-saved="${idx}" title="Delete saved graph">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  elSavedGraphsList.querySelectorAll('[data-load-saved]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rec = cachedSavedGraphs[Number(btn.dataset.loadSaved)];
+      if (rec) loadSavedGraphRecord(rec);
+    });
+  });
+
+  elSavedGraphsList.querySelectorAll('[data-del-saved]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const rec = cachedSavedGraphs[Number(btn.dataset.delSaved)];
+      if (!rec) return;
+      btn.disabled = true;
+      try {
+        await deleteSavedGraph(rec.id);
+        showToast('Saved graph deleted.');
+        await refreshSavedGraphsList();
+      } catch (err) {
+        if (elSavedGraphsStatus) {
+          elSavedGraphsStatus.textContent = err.message || 'Could not delete graph.';
+          elSavedGraphsStatus.classList.remove('hidden');
+        }
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+async function refreshSavedGraphsList() {
+  if (!elSavedGraphsList) return;
+  if (elSavedGraphsStatus) elSavedGraphsStatus.classList.add('hidden');
+  elSavedGraphsList.innerHTML = '<div class="cmd-empty">Loading your saved graphs...</div>';
+  try {
+    const rows = await listSavedGraphs();
+    renderSavedGraphsList(rows);
+  } catch (err) {
+    elSavedGraphsList.innerHTML = '';
+    if (elSavedGraphsStatus) {
+      elSavedGraphsStatus.textContent = err.message || 'Could not load saved graphs.';
+      elSavedGraphsStatus.classList.remove('hidden');
+    }
+  }
+}
+
+function openSavedGraphsModal(focusTitle = false) {
+  closeAccountMenu();
+  const { signedIn } = getAuthState();
+  if (!signedIn) {
+    openSavedAfterAuth = true;
+    openAuthModal('signin');
+    showToast('Sign in to save and load cloud graphs.');
+    return;
+  }
+  if (!elSavedGraphsModal) return;
+
+  const canSaveActive = elHomeView.classList.contains('hidden') && state.mode !== 'whiteboard';
+  if (elSaveGraphForm) elSaveGraphForm.classList.toggle('hidden', !canSaveActive);
+  if (canSaveActive && elSaveGraphTitle) {
+    elSaveGraphTitle.value = getDefaultSaveTitle();
+  }
+
+  elSavedGraphsModal.classList.remove('hidden');
+  refreshSavedGraphsList();
+  if (focusTitle && canSaveActive && elSaveGraphTitle) {
+    setTimeout(() => {
+      elSaveGraphTitle.focus();
+      elSaveGraphTitle.select();
+    }, 30);
+  }
+}
+
+function closeSavedGraphsModal() {
+  if (elSavedGraphsModal) elSavedGraphsModal.classList.add('hidden');
+}
+
+// Topbar Account Button & Dropdown Wiring
+btnOpenAuth?.addEventListener('click', () => openAuthModal('signin'));
+btnAccountMenu?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = !elAccountMenu.classList.contains('hidden');
+  elAccountMenu.classList.toggle('hidden', isOpen);
+  btnAccountMenu.setAttribute('aria-expanded', String(!isOpen));
+});
+elAccountMenu?.addEventListener('click', () => closeAccountMenu());
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#account-dropdown')) closeAccountMenu();
+});
+
+document.getElementById('btn-account-saved')?.addEventListener('click', () => openSavedGraphsModal(false));
+document.getElementById('btn-account-plans')?.addEventListener('click', () => openPlansModal());
+document.getElementById('btn-sign-out')?.addEventListener('click', async () => {
+  await signOut();
+  showToast('Signed out.');
+});
+
+document.getElementById('btn-save-graph')?.addEventListener('click', () => {
+  if (!elHomeView.classList.contains('hidden') || state.mode === 'whiteboard') {
+    showToast('Open any simulator graph first to save it.');
+    return;
+  }
+  openSavedGraphsModal(true);
+});
+document.getElementById('btn-open-saved-graphs')?.addEventListener('click', () => openSavedGraphsModal(false));
+
+// Auth Modal Wiring
+document.getElementById('btn-close-auth-modal')?.addEventListener('click', closeAuthModal);
+elAuthModal?.addEventListener('click', (e) => {
+  if (e.target === elAuthModal) closeAuthModal();
+});
+document.querySelectorAll('#auth-tabs .auth-tab').forEach((tab) => {
+  tab.addEventListener('click', () => setAuthMode(tab.dataset.authMode || 'signin'));
+});
+btnAuthForgot?.addEventListener('click', () => setAuthMode('forgot'));
+btnAuthBackSignin?.addEventListener('click', () => setAuthMode('signin'));
+
+elAuthForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  setAuthAlerts();
+  if (btnAuthSubmit) btnAuthSubmit.disabled = true;
+
+  try {
+    if (authMode === 'signin') {
+      await signIn({ email: elAuthEmail.value, password: elAuthPassword.value });
+      const shouldOpenSaved = openSavedAfterAuth;
+      closeAuthModal();
+      showToast('Signed in to Econify!');
+      if (shouldOpenSaved) openSavedGraphsModal(false);
+    } else if (authMode === 'signup') {
+      const res = await signUp({
+        email: elAuthEmail.value,
+        password: elAuthPassword.value,
+        displayName: elAuthDisplayName.value
+      });
+      if (res.needsConfirmation) {
+        setAuthAlerts({ success: 'Account created! Check your email inbox to confirm your address, then sign in.' });
+      } else {
+        const shouldOpenSaved = openSavedAfterAuth;
+        closeAuthModal();
+        showToast('Welcome to Econify!');
+        if (shouldOpenSaved) openSavedGraphsModal(false);
+      }
+    } else if (authMode === 'forgot') {
+      await sendPasswordReset(elAuthEmail.value);
+      setAuthAlerts({ success: 'Password reset link sent! Check your email inbox.' });
+    } else if (authMode === 'recovery') {
+      await updatePassword(elAuthPassword.value);
+      closeAuthModal();
+      showToast('Password updated!');
+    }
+  } catch (err) {
+    setAuthAlerts({ error: err.message || 'Authentication failed. Please try again.' });
+  } finally {
+    if (btnAuthSubmit) btnAuthSubmit.disabled = false;
+  }
+});
+
+// Saved Graphs Modal Wiring
+document.getElementById('btn-close-saved-modal')?.addEventListener('click', closeSavedGraphsModal);
+elSavedGraphsModal?.addEventListener('click', (e) => {
+  if (e.target === elSavedGraphsModal) closeSavedGraphsModal();
+});
+elSaveGraphForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (elSavedGraphsStatus) elSavedGraphsStatus.classList.add('hidden');
+  if (btnSaveGraphSubmit) btnSaveGraphSubmit.disabled = true;
+  try {
+    const payload = serializePaneDiff(state);
+    if (state.compareMode && state.paneB) {
+      payload.b = { id: state.paneB.simId, ...serializePaneDiff(state.paneB) };
+    }
+    await saveGraph({
+      title: elSaveGraphTitle?.value || getDefaultSaveTitle(),
+      simId: state.simId,
+      isCompare: state.compareMode,
+      payload
+    });
+    showToast('Graph saved to your account!');
+    await refreshSavedGraphsList();
+  } catch (err) {
+    if (elSavedGraphsStatus) {
+      elSavedGraphsStatus.textContent = err.message || 'Could not save graph.';
+      elSavedGraphsStatus.classList.remove('hidden');
+    }
+  } finally {
+    if (btnSaveGraphSubmit) btnSaveGraphSubmit.disabled = false;
+  }
+});
+
+onAuthChange(renderAccountUI);
+
 window.addEventListener('resize', () => whiteboard.resize());
 
 initHomeGridTrail();
+
+// Restore persistent session (and scrub any Supabase redirect tokens before routing)
+initAuth().then(({ recovery }) => {
+  if (recovery) {
+    openAuthModal('recovery');
+  }
+});
 
 // Initialize via Hash Router (opens Homepage by default, or direct #model/<id> sub-link)
 handleRoute();

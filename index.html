@@ -66,6 +66,14 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
               <span>Edit Graph Labels</span>
             </button>
+            <button id="btn-save-graph" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              <span>Save Graph to Account</span>
+            </button>
+            <button id="btn-open-saved-graphs" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>My Saved Graphs</span>
+            </button>
             <button id="btn-copy-link" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
               <span>Copy Shareable Link</span>
@@ -81,6 +89,41 @@
             </button>
           </div>
         </div>
+
+        <button id="btn-open-auth" class="tool-btn auth-trigger-btn" type="button" title="Sign in or create a free Econify account">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Sign In</span>
+        </button>
+
+        <div class="dropdown hidden" id="account-dropdown">
+          <button id="btn-account-menu" class="tool-btn account-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Account &amp; Saved Graphs">
+            <span id="account-avatar" class="account-avatar" aria-hidden="true">E</span>
+            <span id="account-label" class="account-label">Account</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div id="account-menu-list" class="dropdown-menu hidden" role="menu">
+            <div class="account-menu-head">
+              <div id="account-menu-name" class="account-menu-name">Account</div>
+              <div id="account-menu-email" class="account-menu-email"></div>
+              <span id="account-plan-badge" class="account-plan-badge">Free Plan</span>
+            </div>
+            <div class="dropdown-divider"></div>
+            <button id="btn-account-saved" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>My Saved Graphs</span>
+            </button>
+            <button id="btn-account-plans" class="dropdown-item" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span>Plan &amp; Upgrade</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button id="btn-sign-out" class="dropdown-item dropdown-danger" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+
         <button id="btn-theme" class="icon-btn" title="Toggle Dark / Light Mode" aria-label="Toggle Theme">
           <svg id="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <svg id="icon-sun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -475,6 +518,71 @@
             <button type="button" id="btn-pro-continue-free" class="mini-btn">Start Using Econify Free →</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal: Sign In / Create Account / Reset Password -->
+    <div id="auth-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <div class="modal-card auth-modal-card">
+        <div class="modal-header">
+          <h3 id="auth-modal-title">Sign In to Econify</h3>
+          <button id="btn-close-auth-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div id="auth-setup-banner" class="auth-alert is-info hidden">
+          <strong>One-time setup needed:</strong> Add your Supabase Project URL and Anon Key to <code>js/authConfig.js</code> and run <code>supabase/schema.sql</code> to activate persistent accounts.
+        </div>
+
+        <div id="auth-tabs" class="auth-tabs" role="tablist" aria-label="Account Mode">
+          <button type="button" class="auth-tab active" data-auth-mode="signin" role="tab" aria-selected="true">Sign In</button>
+          <button type="button" class="auth-tab" data-auth-mode="signup" role="tab" aria-selected="false">Create Account</button>
+        </div>
+
+        <div id="auth-error-msg" class="auth-alert is-error hidden" role="alert"></div>
+        <div id="auth-success-msg" class="auth-alert is-success hidden" role="status"></div>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <label id="auth-name-wrap" class="auth-field hidden">
+            <span>Display Name (optional)</span>
+            <input id="auth-display-name" type="text" maxlength="80" autocomplete="name" placeholder="e.g. Ms. Chen or Alex" />
+          </label>
+
+          <label id="auth-email-wrap" class="auth-field">
+            <span>Email</span>
+            <input id="auth-email" type="email" required autocomplete="email" placeholder="you@school.edu" />
+          </label>
+
+          <label id="auth-password-wrap" class="auth-field">
+            <span id="auth-password-label">Password</span>
+            <input id="auth-password" type="password" minlength="8" autocomplete="current-password" placeholder="At least 8 characters" />
+          </label>
+
+          <button id="btn-auth-submit" class="primary-btn auth-submit-btn" type="submit">Sign In</button>
+
+          <div class="auth-sub-actions">
+            <button type="button" id="btn-auth-forgot" class="auth-link-btn">Forgot password?</button>
+            <button type="button" id="btn-auth-back-signin" class="auth-link-btn hidden">← Back to Sign In</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Cloud-Saved Graphs -->
+    <div id="saved-graphs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="saved-graphs-title">
+      <div class="modal-card saved-graphs-card">
+        <div class="modal-header">
+          <h3 id="saved-graphs-title">My Saved Graphs</h3>
+          <button id="btn-close-saved-modal" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <p class="modal-desc">Graphs saved here are stored in your Econify account and stay available across devices and updates.</p>
+
+        <form id="save-graph-form" class="save-graph-form">
+          <input id="save-graph-title" type="text" maxlength="120" placeholder="Name current graph (e.g. Unit 3 AD-AS Inflationary Gap)..." />
+          <button id="btn-save-graph-submit" class="primary-btn" type="submit">Save Current</button>
+        </form>
+
+        <div id="saved-graphs-status" class="auth-alert is-error hidden" role="alert"></div>
+        <div id="saved-graphs-list" class="saved-graphs-list"></div>
       </div>
     </div>
 
