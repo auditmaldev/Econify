@@ -16,7 +16,7 @@ export const BILLING_CONFIG = {
 
   // Optional: Stripe Customer Portal link (Settings -> Billing -> Customer portal)
   // Lets Pro users cancel, update cards, or switch Monthly <-> Yearly themselves.
-  customerPortalUrl: ''
+  customerPortalUrl: 'https://billing.stripe.com/p/login/test_14AeVd4PHfg1bd0a0McMM00'
 };
 
 export const FREE_SAVED_GRAPH_LIMIT = 3;
