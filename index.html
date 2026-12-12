@@ -178,6 +178,39 @@
         <div class="home-inner">
         <!-- Single Unified Top Hero Tile -->
         <div class="home-hero-card">
+          <div class="hero-pro-crest" aria-hidden="true">
+            <svg class="hero-pro-crest-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="heroCrestGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fbe397" />
+                  <stop offset="48%" stop-color="#e5b83b" />
+                  <stop offset="100%" stop-color="#a87812" />
+                </linearGradient>
+                <linearGradient id="heroCrestArrow" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#c9961d" />
+                  <stop offset="55%" stop-color="#f5cf5b" />
+                  <stop offset="100%" stop-color="#fff0b3" />
+                </linearGradient>
+                <path id="hero-crest-pro-ring" d="M 120,120 m -92,0 a 92,92 0 1,1 184,0 a 92,92 0 1,1 -184,0" />
+              </defs>
+              <!-- Outer & inner subtle gold perimeter rings + circling PRO text -->
+              <g class="hero-pro-crest-ring-group">
+                <circle cx="120" cy="120" r="106" fill="none" stroke="url(#heroCrestGold)" stroke-width="1.1" stroke-opacity="0.55" />
+                <circle cx="120" cy="120" r="79" fill="none" stroke="url(#heroCrestGold)" stroke-width="1" stroke-opacity="0.38" stroke-dasharray="3 4" />
+                <text class="hero-pro-crest-text" fill="url(#heroCrestGold)">
+                  <textPath href="#hero-crest-pro-ring" startOffset="0%" textLength="572" lengthAdjust="spacing">PRO · PRO · PRO · PRO · PRO · PRO · PRO · PRO · </textPath>
+                </text>
+              </g>
+              <!-- Stock arrow entering from lower-left behind the stallion -->
+              <path d="M 52 168 L 86 135 L 101 146 L 123 123" fill="none" stroke="url(#heroCrestArrow)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88" />
+              <!-- Ferrari-style rearing racing horse silhouette -->
+              <path fill="url(#heroCrestGold)" d="M 111 58 C 113 55 116 56 115 61 C 119 63 124 67 127 74 C 131 76 133 81 131 86 C 136 90 137 97 135 103 C 141 107 146 114 148 122 C 155 117 165 115 171 122 C 176 128 174 139 169 147 C 173 151 177 156 179 161 C 171 159 165 153 162 146 C 165 139 166 132 162 128 C 158 125 152 127 148 131 C 149 138 147 146 143 153 C 143 160 144 168 147 176 L 140 179 C 136 171 134 162 135 154 L 131 143 C 126 146 121 152 117 159 L 109 175 L 101 173 L 109 154 C 112 146 117 139 123 134 C 117 128 110 123 104 117 L 94 119 L 81 129 L 76 125 L 86 112 L 96 105 C 94 102 92 99 91 97 L 82 95 L 73 102 L 69 97 L 78 87 C 81 84 86 84 91 86 L 100 88 C 99 83 100 79 102 76 L 94 79 C 90 80 87 77 89 73 L 98 64 C 101 61 105 59 108 59 L 111 58 Z" />
+              <!-- Stock arrow piercing cleanly out of the stallion toward top-right -->
+              <path d="M 118 128 L 176 70" fill="none" stroke="var(--bg-surface)" stroke-width="9" stroke-linecap="round" opacity="0.55" />
+              <path d="M 118 128 L 176 70" fill="none" stroke="url(#heroCrestArrow)" stroke-width="5.2" stroke-linecap="round" />
+              <path d="M 157 69 L 182 64 L 177 89 L 171 75 Z" fill="url(#heroCrestArrow)" />
+            </svg>
+          </div>
           <div class="hero-eyebrow">
             <img id="hero-eyebrow-logo" src="favicon.svg" alt="" class="hero-eyebrow-logo" width="18" height="18" aria-hidden="true" />
             <span>AP MICRO &amp; MACRO · FALL 2026 CED</span>
@@ -295,7 +328,7 @@
                   <p class="sdt-desc">Ask AP Micro &amp; Macro questions, get quizzed on live graphs, or have FRQs graded step-by-step.</p>
                 </div>
                 <div class="sdt-foot">
-                  <span class="sdt-meta">Gemini 2.5 Flash</span>
+                  <span class="sdt-meta">Gemini 3.5 Flash</span>
                   <span class="sdt-open">Launch →</span>
                 </div>
               </button>

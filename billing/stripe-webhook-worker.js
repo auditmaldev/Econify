@@ -4,7 +4,7 @@
  * Routes:
  *   GET  /health          -> Health check
  *   POST /stripe-webhook  -> Stripe subscription webhook -> updates Neon profiles.plan
- *   POST /tutor           -> Pro-only AP Econ AI Tutor (verifies Neon JWT + plan='pro', proxies Gemini 2.5 Flash)
+ *   POST /tutor           -> Pro-only AP Econ AI Tutor (verifies Neon JWT + plan='pro', proxies Gemini 3.5 Flash)
  *
  * Cloudflare Worker Secrets (Settings -> Variables and Secrets -> Add Encrypted Secret):
  *   - STRIPE_WEBHOOK_SECRET : whsec_... (from Stripe Developers -> Webhooks)
@@ -14,7 +14,7 @@
 
 const SIGNATURE_TOLERANCE_SEC = 300;
 const NEON_DATA_API_BASE = 'https://ep-sweet-silence-beamwrvd.apirest.c-9.us-east-2.aws.neon.tech/neondb/rest/v1';
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.5-flash';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
