@@ -16,7 +16,10 @@ export const BILLING_CONFIG = {
 
   // Optional: Stripe Customer Portal link (Settings -> Billing -> Customer portal)
   // Lets Pro users cancel, update cards, or switch Monthly <-> Yearly themselves.
-  customerPortalUrl: 'https://billing.stripe.com/p/login/test_14AeVd4PHfg1bd0a0McMM00'
+  customerPortalUrl: 'https://billing.stripe.com/p/login/test_14AeVd4PHfg1bd0a0McMM00',
+
+  // Cloudflare Worker /tutor endpoint for the Pro AI Econ Tutor chatbot
+  tutorWorkerUrl: 'https://econify-stripe-webhook.ynaasly-218.workers.dev/tutor'
 };
 
 export const FREE_SAVED_GRAPH_LIMIT = 3;
@@ -60,4 +63,8 @@ export function getStripePortalUrl(user = null) {
   } catch {
     return base;
   }
+}
+
+export function getTutorWorkerUrl() {
+  return (BILLING_CONFIG.tutorWorkerUrl || '').trim();
 }

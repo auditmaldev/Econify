@@ -173,6 +173,10 @@ async function getValidJwt(forceRefresh = false) {
   return refreshSessionAndJwt();
 }
 
+export async function getAccessToken() {
+  return getValidJwt(false);
+}
+
 async function restRequest(path, { method = 'GET', body = null, prefer = null } = {}, retried = false) {
   if (!isAuthConfigured()) {
     throw new Error('Accounts are not configured yet. Add your Neon Auth URL and Data API URL in js/authConfig.js.');

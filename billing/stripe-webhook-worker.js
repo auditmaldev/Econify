@@ -1,17 +1,33 @@
 /**
- * Econify Stripe Webhook Worker (Zero-Dependency, $0/month on Cloudflare Workers)
+ * Econify Billing & Pro AI Tutor Cloudflare Worker (Zero-Dependency, $0/month)
  *
- * Deploy in 2 minutes via Cloudflare Dashboard -> Workers & Pages -> Create Worker:
- *   1. Paste this entire file into the Worker editor and click Deploy.
- *   2. Under Worker Settings -> Variables and Secrets, add two Encrypted Secrets:
- *        - STRIPE_WEBHOOK_SECRET : whsec_... (from Stripe Developers -> Webhooks)
- *        - NEON_DATABASE_URL     : postgresql://... (from Neon Console -> Connect)
- *   3. In Stripe Developers -> Webhooks -> Add endpoint:
- *        - Endpoint URL: https://<your-worker>.<your-subdomain>.workers.dev/stripe-webhook
- *        - Events: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
+ * Routes:
+ *   GET  /health          -> Health check
+ *   POST /stripe-webhook  -> Stripe subscription webhook -> updates Neon profiles.plan
+ *   POST /tutor           -> Pro-only AP Econ AI Tutor (verifies Neon JWT + plan='pro', proxies Gemini 2.5 Flash)
+ *
+ * Cloudflare Worker Secrets (Settings -> Variables and Secrets -> Add Encrypted Secret):
+ *   - STRIPE_WEBHOOK_SECRET : whsec_... (from Stripe Developers -> Webhooks)
+ *   - NEON_DATABASE_URL     : postgresql://... (from Neon Console -> Connect)
+ *   - GEMINI_API_KEY        : Your Google AI Studio Gemini API key (NEVER commit to git!)
  */
 
 const SIGNATURE_TOLERANCE_SEC = 300;
+const NEON_DATA_API_BASE = 'https://ep-sweet-silence-beamwrvd.apirest.c-9.us-east-2.aws.neon.tech/neondb/rest/v1';
+const GEMINI_MODEL = 'gemini-2.5-flash';
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+};
+
+function jsonResponse(obj, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...extraHeaders }
+  });
+}
 
 function timingSafeEqualHex(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -72,13 +88,138 @@ async function neonSql(databaseUrl, query, params = []) {
   return res.json();
 }
 
+async function verifyProViaNeonJwt(jwt) {
+  if (!jwt || jwt.split('.').length !== 3) {
+    return { ok: false, status: 401, error: 'Missing or invalid session token. Please sign in again.' };
+  }
+  const res = await fetch(`${NEON_DATA_API_BASE}/profiles?select=id,plan&limit=1`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${jwt}`,
+      Accept: 'application/json'
+    }
+  });
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, status: 401, error: 'Your session expired. Please sign in again.' };
+  }
+  if (!res.ok) {
+    return { ok: false, status: 502, error: 'Could not verify your Econify Pro subscription.' };
+  }
+  const rows = await res.json().catch(() => []);
+  const profile = Array.isArray(rows) ? rows[0] : null;
+  if (!profile || profile.plan !== 'pro') {
+    return { ok: false, status: 403, error: 'Econify Pro is required to use the AI Econ Tutor.' };
+  }
+  return { ok: true, userId: profile.id };
+}
+
+async function handleTutorRequest(request, env) {
+  if (!env.GEMINI_API_KEY) {
+    return jsonResponse(
+      { error: 'AI Tutor is not activated yet. Add GEMINI_API_KEY as an encrypted secret in your Cloudflare Worker settings.' },
+      503,
+      CORS_HEADERS
+    );
+  }
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const check = await verifyProViaNeonJwt(jwt);
+  if (!check.ok) {
+    return jsonResponse({ error: check.error }, check.status, CORS_HEADERS);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON payload.' }, 400, CORS_HEADERS);
+  }
+
+  const rawMessages = Array.isArray(body?.messages) ? body.messages.slice(-12) : [];
+  if (!rawMessages.length) {
+    return jsonResponse({ error: 'Ask a question to start the AI Tutor.' }, 400, CORS_HEADERS);
+  }
+
+  const contents = rawMessages
+    .map((m) => {
+      const text = String(m?.text || '').trim().slice(0, 2000);
+      if (!text) return null;
+      return {
+        role: m?.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text }]
+      };
+    })
+    .filter(Boolean);
+
+  if (!contents.length) {
+    return jsonResponse({ error: 'Empty message.' }, 400, CORS_HEADERS);
+  }
+
+  const simContext = body?.simContext && typeof body.simContext === 'object' ? body.simContext : null;
+  let contextNote = '';
+  if (simContext && simContext.inWorkspace && simContext.title) {
+    const metricsStr = Array.isArray(simContext.metrics) && simContext.metrics.length
+      ? simContext.metrics.map((m) => `${m.label}: ${m.value}`).join(', ')
+      : '';
+    contextNote = `\nActive simulator context: ${simContext.course || 'AP Economics'} — ${simContext.title} (${simContext.topic || ''}).${metricsStr ? ` Live readouts: ${metricsStr}.` : ''}`;
+  }
+
+  const systemText = [
+    'You are Econify AI Tutor, an expert AP Microeconomics and AP Macroeconomics teacher aligned with the Fall 2026 College Board CED.',
+    'Style: concise, crisp, encouraging, and exam-focused. Use short paragraphs or bullet points, clear curve-shift notation (e.g., AD→, SRAS←, P↑, Q↓), and College Board FRQ scoring logic.',
+    'When the student asks to be quizzed, ask ONE sharp AP-style question at a time and wait for their answer before revealing the full explanation.',
+    'When grading a student answer, tell them directly whether it would earn the AP FRQ point and why.',
+    contextNote
+  ].join(' ');
+
+  const geminiEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+  const gemRes = await fetch(geminiEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemText }] },
+      contents,
+      generationConfig: {
+        temperature: 0.45,
+        maxOutputTokens: 700
+      }
+    })
+  });
+
+  const gemData = await gemRes.json().catch(() => ({}));
+  if (!gemRes.ok) {
+    const msg = gemData?.error?.message || `Gemini API error (${gemRes.status})`;
+    return jsonResponse({ error: msg }, 502, CORS_HEADERS);
+  }
+
+  const parts = gemData?.candidates?.[0]?.content?.parts || [];
+  const reply = parts.map((p) => p?.text || '').join('').trim();
+  if (!reply) {
+    return jsonResponse({ error: 'The AI Tutor returned an empty response. Please try again.' }, 502, CORS_HEADERS);
+  }
+
+  return jsonResponse({ reply }, 200, CORS_HEADERS);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
     if (request.method === 'GET' && url.pathname === '/health') {
-      return new Response(JSON.stringify({ ok: true, service: 'econify-stripe-webhook' }), {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({
+        ok: true,
+        service: 'econify-stripe-webhook',
+        tutorEnabled: Boolean(env.GEMINI_API_KEY)
+      }, 200, CORS_HEADERS);
+    }
+
+    if (request.method === 'POST' && url.pathname === '/tutor') {
+      return handleTutorRequest(request, env);
     }
 
     if (request.method !== 'POST') {
@@ -171,9 +312,6 @@ export default {
       return new Response(`Webhook handler error: ${err.message}`, { status: 500 });
     }
 
-    return new Response(JSON.stringify({ received: true }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    return jsonResponse({ received: true }, 200);
   }
 };

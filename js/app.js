@@ -21,7 +21,8 @@ import {
   saveGraph,
   deleteSavedGraph,
   listPracticeProgress,
-  savePracticeProgress
+  savePracticeProgress,
+  getAccessToken
 } from './auth.js';
 import {
   FREE_SAVED_GRAPH_LIMIT,
@@ -29,6 +30,7 @@ import {
   getStripeCheckoutUrl,
   getStripePortalUrl
 } from './billingConfig.js';
+import { initProStudy } from './proStudy.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
 
@@ -1662,6 +1664,11 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeToolsMenu();
     closeAccountMenu();
+    const elProStudyModal = document.getElementById('pro-study-modal');
+    if (elProStudyModal && !elProStudyModal.classList.contains('hidden')) {
+      proStudy.closeStudyHub();
+      return;
+    }
     if (elProWelcomeModal && !elProWelcomeModal.classList.contains('hidden')) {
       closeProWelcomeModal();
       return;
@@ -3784,6 +3791,42 @@ onAuthChange((authState) => {
 });
 
 window.addEventListener('resize', () => whiteboard.resize());
+
+function getLiveSimContext() {
+  const inWorkspace = elHomeView ? elHomeView.classList.contains('hidden') : false;
+  if (!inWorkspace || state.mode === 'whiteboard') {
+    return { inWorkspace: false };
+  }
+  const pane = getFocusedPane();
+  const { course, unit, topic } = getTopicForPane(pane);
+  const title = pane.customLabels?.title || pane.customLabels?.titleMarket || MODEL_DIRECTORY.find((m) => m.simId === pane.simId)?.title || pane.simId;
+  const metrics = [];
+  elMetricsBar?.querySelectorAll('.metric-chip').forEach((chip) => {
+    const label = chip.querySelector('.metric-label')?.textContent?.trim();
+    const value = chip.querySelector('.metric-value')?.textContent?.trim();
+    if (label && value) metrics.push(`${label}: ${value}`);
+  });
+  return {
+    inWorkspace: true,
+    course: course?.name || '',
+    unit: unit ? `${unit.number}: ${unit.title}` : '',
+    topic: topic ? `${topic.code} ${topic.title}` : '',
+    title,
+    metrics: metrics.slice(0, 8)
+  };
+}
+
+const proStudy = initProStudy({
+  isProUser,
+  requireProFeature,
+  getAccessToken,
+  getLiveSimContext,
+  showToast
+});
+
+document.getElementById('btn-pro-study')?.addEventListener('click', () => {
+  proStudy.openStudyHub('tutor');
+});
 
 initHomeGridTrail();
 
