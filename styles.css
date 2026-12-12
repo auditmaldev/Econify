@@ -5693,3 +5693,372 @@ body.is-pro-user .pro-study-dock.is-open {
     min-width: 0;
   }
 }
+
+/* ================================================================
+ * ASPECT RATIO & RESPONSIVE COMPATIBILITY (4K / ULTRAWIDE / PHONES)
+ * ================================================================ */
+
+/* Use dynamic viewport height on mobile browsers (handles Safari/Chrome address bars) */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.sim-container svg,
+.compare-pane-body svg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Cap Study Hub dock vertical stretch on tall / 4K monitors so 3 tiles stay balanced */
+body.is-pro-user .pro-study-dock {
+  max-height: 920px;
+}
+
+/* Large Monitors & 2K / QHD Displays (1680px+) */
+@media (min-width: 1680px) {
+  .home-dashboard-shell > .home-inner {
+    max-width: 1460px;
+  }
+  .home-models-grid {
+    grid-template-columns: repeat(auto-fill, minmax(262px, 1fr));
+    gap: 16px;
+  }
+  .sidebar {
+    width: 256px;
+  }
+  .sidebar.collapsed {
+    margin-left: -256px;
+  }
+  .controls-panel {
+    width: 280px;
+  }
+  .controls-panel.collapsed {
+    margin-right: -280px;
+  }
+  body.is-pro-user .pro-study-dock.is-open {
+    flex-basis: 396px;
+    width: 396px;
+  }
+  .pro-study-dock.is-open .study-dock-body {
+    flex: 1 0 396px;
+    width: 396px;
+    min-width: 396px;
+  }
+}
+
+/* Ultrawide (21:9) & 4K Displays (2100px+) */
+@media (min-width: 2100px) {
+  .home-view {
+    padding: 18px 28px 28px;
+  }
+  .home-dashboard-shell > .home-inner {
+    max-width: 1720px;
+  }
+  .home-models-grid {
+    grid-template-columns: repeat(auto-fill, minmax(276px, 1fr));
+    gap: 18px;
+  }
+  .sidebar {
+    width: 276px;
+  }
+  .sidebar.collapsed {
+    margin-left: -276px;
+  }
+  .controls-panel {
+    width: 308px;
+  }
+  .controls-panel.collapsed {
+    margin-right: -308px;
+  }
+  body.is-pro-user .pro-study-dock.is-open {
+    flex-basis: 420px;
+    width: 420px;
+  }
+  .pro-study-dock.is-open .study-dock-body {
+    flex: 1 0 420px;
+    width: 420px;
+    min-width: 420px;
+  }
+}
+
+/* Very Wide Aspect Ratios (21:9 / 32:9): keep simulator stage centered & balanced */
+@media (min-aspect-ratio: 21/10) and (min-width: 1440px) {
+  .stage-canvas-wrap {
+    padding: 4px 24px;
+  }
+  .sim-container:not(.compare-active) svg {
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+}
+
+/* Tablets & Compact Laptops (<= 1080px) */
+@media (max-width: 1080px) {
+  .topbar {
+    gap: 5px;
+    padding: 0 8px;
+  }
+  .seg-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .tool-btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .header-pro-btn span {
+    display: inline;
+  }
+  body.is-pro-user .pro-study-dock.is-open {
+    flex-basis: 316px;
+    width: 316px;
+  }
+  .pro-study-dock.is-open .study-dock-body {
+    flex: 1 0 316px;
+    width: 316px;
+    min-width: 316px;
+  }
+}
+
+/* Mobile & Small Tablets (<= 768px): Drawer Sidebars & Full-Width Stage */
+@media (max-width: 768px) {
+  .topbar {
+    height: auto;
+    min-height: 46px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .topbar-left {
+    order: 1;
+    gap: 5px;
+  }
+  .topbar-right {
+    order: 2;
+    margin-left: auto;
+    gap: 4px;
+  }
+  .topbar-center {
+    order: 3;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .mode-segmented {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .seg-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 6px;
+    font-size: 11.5px;
+  }
+  .cmd-search-trigger {
+    margin-left: 2px;
+    padding: 0 8px;
+  }
+  .brand-title {
+    font-size: 14px;
+  }
+  .home-grid-trail {
+    top: 86px;
+    height: calc(100dvh - 86px);
+  }
+
+  /* Slide-over Drawers for Sidebar & Controls so graph stage gets 100% width */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 86vw);
+    z-index: 48;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    padding-top: env(safe-area-inset-top, 0px);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sidebar.collapsed {
+    margin-left: 0;
+    transform: translateX(-105%);
+    pointer-events: none;
+  }
+
+  .controls-panel {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: min(304px, 88vw);
+    z-index: 47;
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35);
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .controls-panel.collapsed {
+    margin-right: 0;
+    transform: translateX(105%);
+    pointer-events: none;
+  }
+
+  .stage-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .stage-breadcrumb {
+    width: 100%;
+    font-size: 11.5px;
+  }
+  .stage-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  .metrics-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+  .metrics-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .metric-chip {
+    flex: 0 0 auto;
+    min-width: 102px;
+  }
+
+  /* Responsive Modals on Mobile */
+  .modal-card,
+  .onb-modal-card,
+  .pro-study-card,
+  .pro-welcome-card,
+  .auth-modal-card,
+  .saved-graphs-card,
+  .cmd-modal-card {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: 92dvh;
+  }
+  .pro-study-card {
+    height: min(90dvh, 720px);
+  }
+  .study-dock-tile {
+    min-height: 148px;
+    padding: 15px;
+  }
+}
+
+/* Small Phones (<= 520px) */
+@media (max-width: 520px) {
+  .home-view {
+    padding: 10px 10px 20px;
+  }
+  .home-hero-card {
+    padding: 16px 14px 14px;
+    border-radius: 14px;
+  }
+  .home-title {
+    font-size: clamp(23px, 7vw, 30px);
+  }
+  .home-subtitle {
+    font-size: 13px;
+  }
+  .hero-search-row {
+    gap: 8px;
+  }
+  .home-search-box {
+    flex: 1 1 100%;
+    padding: 9px 11px;
+  }
+  .home-search-box input {
+    font-size: 13.5px;
+  }
+  .hero-practice-btn,
+  .hero-wb-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 42px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .home-showcase-card {
+    padding: 14px 12px 16px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+  .showcase-title {
+    font-size: 17px;
+  }
+  .home-models-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .home-footer {
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+  .topbar-right .tool-btn span:not(.pro-lock-badge):not(.account-avatar) {
+    display: none;
+  }
+  .header-pro-btn {
+    padding: 0 8px;
+  }
+  .header-pro-btn span {
+    display: inline !important;
+    font-size: 11px;
+  }
+  .study-tabs {
+    padding: 6px 8px;
+    gap: 3px;
+  }
+  .study-tab {
+    font-size: 11.5px;
+    padding: 6px 6px;
+  }
+  .study-panel {
+    padding: 10px 12px 12px;
+  }
+  .flashcard-card {
+    height: 230px;
+  }
+  .flashcard-front-text {
+    font-size: 17.5px;
+  }
+  .flashcard-back-text {
+    font-size: 13px;
+  }
+  .wb-toolbar {
+    padding: 4px 6px;
+    gap: 5px;
+  }
+  .practice-bar {
+    padding: 6px 8px;
+  }
+  .practice-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+}
+
+/* Landscape Phones / Short Screens (<= 500px height) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pro-study-card {
+    height: 94dvh;
+  }
+  body.is-pro-user .pro-study-dock {
+    position: relative;
+    height: auto;
+    min-height: 0;
+  }
+  .tour-coach {
+    bottom: 8px;
+    right: 8px;
+    padding: 10px 12px;
+  }
+}

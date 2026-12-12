@@ -1390,14 +1390,19 @@ document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
     showWorkspace();
     setWorkspaceMode('sim');
     elSidebar.classList.remove('collapsed');
+    if (window.innerWidth <= 768) elControlsPanel.classList.add('collapsed');
   } else {
+    const opening = elSidebar.classList.contains('collapsed');
     elSidebar.classList.toggle('collapsed');
+    if (opening && window.innerWidth <= 768) elControlsPanel.classList.add('collapsed');
   }
   setTimeout(() => whiteboard.resize(), 220);
 });
 
 document.getElementById('btn-toggle-controls').addEventListener('click', () => {
+  const opening = elControlsPanel.classList.contains('collapsed');
   elControlsPanel.classList.toggle('collapsed');
+  if (opening && window.innerWidth <= 768) elSidebar.classList.add('collapsed');
   setTimeout(() => whiteboard.resize(), 220);
 });
 
@@ -2437,9 +2442,15 @@ function showHome() {
   }
 }
 
+let mobileDrawersCollapsedOnce = false;
 function showWorkspace() {
   elHomeView.classList.add('hidden');
   elWorkspaceView.classList.remove('hidden');
+  if (window.innerWidth <= 768 && !mobileDrawersCollapsedOnce) {
+    mobileDrawersCollapsedOnce = true;
+    elSidebar?.classList.add('collapsed');
+    elControlsPanel?.classList.add('collapsed');
+  }
   setTimeout(() => whiteboard.resize(), 40);
 }
 
@@ -3059,12 +3070,25 @@ function startInteractiveTour(stepIdx = 0) {
   applyTourSpotlight(step.spotlightSelector);
 }
 
+function maybeBootFirstTimeProTour(userId) {
+  if (!isProUser()) return false;
+  const uid = userId || getAuthState().user?.id || 'pro';
+  const tourSeenKey = `econify_pro_tour_seen_${uid}`;
+  if (readStorage(tourSeenKey)) return false;
+  writeStorage(tourSeenKey, '1');
+  writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
+  startProTour(0);
+  return true;
+}
+
 function startProTour(stepIdx = 0) {
   if (!elTourCoach) return;
   if (!requireProFeature('Interactive Pro Tour')) return;
   clearTourAdvanceTimer();
   closePlansModal(false);
   closeProWelcomeModal();
+  const uid = getAuthState().user?.id || 'pro';
+  writeStorage(`econify_pro_tour_seen_${uid}`, '1');
   activeTourKind = 'pro';
 
   const clamped = Math.max(0, Math.min(PRO_TOUR_STEPS.length - 1, stepIdx));
@@ -3253,8 +3277,7 @@ async function checkBillingSyncOnReturn() {
 
   if (wasCheckout && !wasPro && nowPro) {
     const uid = getAuthState().user?.id || 'pro';
-    writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
-    openProWelcomeModal();
+    if (!maybeBootFirstTimeProTour(uid)) openProWelcomeModal();
     showToast('Welcome to Econify Pro! All Pro features are unlocked.');
   } else if (wasCheckout && !nowPro) {
     setTimeout(async () => {
@@ -3262,8 +3285,7 @@ async function checkBillingSyncOnReturn() {
       await fetchProfile();
       if (isProUser()) {
         const uid = getAuthState().user?.id || 'pro';
-        writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
-        openProWelcomeModal();
+        if (!maybeBootFirstTimeProTour(uid)) openProWelcomeModal();
         showToast('Econify Pro is now active!');
       }
     }, 2800);
@@ -3559,10 +3581,16 @@ function renderAccountUI(authState) {
     if (readStorage(THEME_STORAGE_KEY) === 'gold' && document.documentElement.getAttribute('data-theme') !== 'gold') {
       applyTheme('gold', { persist: false });
     }
-    const welcomeKey = `econify_pro_welcome_seen_${authState.user?.id || 'pro'}`;
-    if (!readStorage(welcomeKey)) {
-      writeStorage(welcomeKey, '1');
-      openProWelcomeModal();
+    const uid = authState.user?.id || 'pro';
+    const tourSeenKey = `econify_pro_tour_seen_${uid}`;
+    if (!readStorage(tourSeenKey)) {
+      maybeBootFirstTimeProTour(uid);
+    } else {
+      const welcomeKey = `econify_pro_welcome_seen_${uid}`;
+      if (!readStorage(welcomeKey)) {
+        writeStorage(welcomeKey, '1');
+        openProWelcomeModal();
+      }
     }
   } else if (document.documentElement.getAttribute('data-theme') === 'gold') {
     applyTheme('dark', { persist: false });
@@ -4048,8 +4076,7 @@ initAuth().then(async ({ recovery }) => {
     await fetchProfile();
     if (isProUser()) {
       const uid = getAuthState().user?.id || 'pro';
-      writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
-      openProWelcomeModal();
+      if (!maybeBootFirstTimeProTour(uid)) openProWelcomeModal();
       showToast('Welcome to Econify Pro! All Pro features are unlocked.');
     } else {
       showToast('Payment received! Activating your Econify Pro account...');
@@ -4057,8 +4084,7 @@ initAuth().then(async ({ recovery }) => {
         await fetchProfile();
         if (isProUser()) {
           const uid = getAuthState().user?.id || 'pro';
-          writeStorage(`econify_pro_welcome_seen_${uid}`, '1');
-          openProWelcomeModal();
+          if (!maybeBootFirstTimeProTour(uid)) openProWelcomeModal();
           showToast('Econify Pro is now active!');
         }
       }, 3000);
