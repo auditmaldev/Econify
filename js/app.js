@@ -260,8 +260,8 @@ function renderSidebar() {
       const isActive = m.courseId === pane.courseId && m.topicCode === pane.topicCode;
       btn.className = `topic-item ${m.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
       btn.innerHTML = `
-        <span class="topic-code">${m.courseId === 'macro' ? 'MAC' : 'MIC'} ${m.topicCode}</span>
-        <span><strong>${m.topicTitle}</strong><br/><small style="opacity:0.75">${m.simTitle}</small></span>
+        <span class="topic-code">${m.courseId === 'macro' ? 'MAC' : 'MIC'} ${escapeHtml(m.topicCode)}</span>
+        <span><strong>${escapeHtml(m.topicTitle)}</strong><br/><small style="opacity:0.75">${escapeHtml(m.simTitle)}</small></span>
       `;
       btn.addEventListener('click', () => {
         selectTopic(m.courseId, m.unitId, m.topicCode);
@@ -282,8 +282,8 @@ function renderSidebar() {
     const header = document.createElement('button');
     header.className = 'unit-header';
     header.innerHTML = `
-      <span>${unit.number}: ${unit.title}</span>
-      <span class="unit-weight">${unit.weight}</span>
+      <span>${escapeHtml(unit.number)}: ${escapeHtml(unit.title)}</span>
+      <span class="unit-weight">${escapeHtml(unit.weight)}</span>
     `;
     header.addEventListener('click', () => group.classList.toggle('collapsed'));
 
@@ -294,7 +294,7 @@ function renderSidebar() {
       const btn = document.createElement('button');
       const isActive = topic.code === pane.topicCode && unit.id === pane.unitId;
       btn.className = `topic-item ${pane.courseId === 'macro' ? 'macro' : ''} ${isActive ? 'active' : ''}`;
-      btn.innerHTML = `<span class="topic-code">${topic.code}</span><span>${topic.title}</span>`;
+      btn.innerHTML = `<span class="topic-code">${escapeHtml(topic.code)}</span><span>${escapeHtml(topic.title)}</span>`;
       btn.addEventListener('click', () => selectTopic(pane.courseId, unit.id, topic.code));
       list.appendChild(btn);
     });
@@ -305,6 +305,23 @@ function renderSidebar() {
   });
 }
 
+function updateDocumentTitle() {
+  if (elHomeView && !elHomeView.classList.contains('hidden')) {
+    document.title = 'Econify — Interactive AP Micro & Macro Simulator';
+    return;
+  }
+  if (state.mode === 'whiteboard') {
+    document.title = 'Whiteboard — Econify';
+    return;
+  }
+  const titleFor = (p) => p.customLabels?.title || p.customLabels?.titleMarket || MODEL_DIRECTORY.find((m) => m.simId === p.simId)?.title || p.simId;
+  if (state.compareMode && state.paneB) {
+    document.title = `${titleFor(state)} vs ${titleFor(state.paneB)} — Econify`;
+    return;
+  }
+  document.title = `${titleFor(state)} — Econify`;
+}
+
 function updateSimBreadcrumb() {
   const pane = getFocusedPane();
   const { course, unit, topic } = getTopicForPane(pane);
@@ -313,6 +330,7 @@ function updateSimBreadcrumb() {
   elCrumbCourse.className = `badge badge-course ${pane.courseId === 'macro' ? 'macro' : ''}`;
   elCrumbUnit.textContent = `${unit.number}: ${unit.title}`;
   elCrumbTopic.textContent = `${topic.code} ${topic.title}`;
+  updateDocumentTitle();
 }
 
 function selectTopic(courseId, unitId, topicCode, updateHash = true) {
@@ -847,8 +865,8 @@ function renderControlsPanel() {
 
   // Topic Notes & Formulas
   elNotes.innerHTML = `
-    <div>${topic.notes}</div>
-    ${(topic.formulas || []).map((f) => `<div class="formula-box">${f}</div>`).join('')}
+    <div>${escapeHtml(topic.notes || '')}</div>
+    ${(topic.formulas || []).map((f) => `<div class="formula-box">${escapeHtml(f)}</div>`).join('')}
   `;
 }
 
@@ -881,6 +899,7 @@ function setWorkspaceMode(mode) {
     elCrumbCourse.className = 'badge badge-course macro';
     elCrumbUnit.textContent = 'Teaching Canvas';
     elCrumbTopic.textContent = 'Freehand Drawing & Econ Axes';
+    updateDocumentTitle();
   } else {
     updateSimBreadcrumb();
   }
@@ -1070,6 +1089,7 @@ document.getElementById('btn-apply-labels').addEventListener('click', () => {
     pane.customLabels[inp.dataset.lblKey] = inp.value;
   });
   closeLabelModal();
+  updateDocumentTitle();
   renderActiveSim();
 });
 
@@ -1140,8 +1160,8 @@ function renderCmdResults(query) {
   elCmdResults.innerHTML = cmdMatches.map((m, idx) => `
     <button class="cmd-item ${idx === 0 ? 'selected' : ''}" data-cmd-idx="${idx}">
       <div class="cmd-item-main">
-        <span class="cmd-item-title">${m.topicCode} ${m.topicTitle}</span>
-        <span class="cmd-item-sub">${m.simTitle} · ${m.unitLabel}</span>
+        <span class="cmd-item-title">${escapeHtml(m.topicCode)} ${escapeHtml(m.topicTitle)}</span>
+        <span class="cmd-item-sub">${escapeHtml(m.simTitle)} · ${escapeHtml(m.unitLabel)}</span>
       </div>
       <span class="badge badge-course ${m.courseId === 'macro' ? 'macro' : ''}">${m.courseId === 'macro' ? 'AP Macro' : 'AP Micro'}</span>
     </button>
@@ -1212,6 +1232,14 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.key === 'Escape') {
     closeToolsMenu();
+    if (elOnboardingModal && !elOnboardingModal.classList.contains('hidden')) {
+      closeOnboarding(true);
+      return;
+    }
+    if (elInfoModal && !elInfoModal.classList.contains('hidden')) {
+      closeInfoModal();
+      return;
+    }
     if (!elCmdModal.classList.contains('hidden')) {
       closeCmdModal();
       return;
@@ -1407,24 +1435,24 @@ function getModelIconSvg(simId) {
 
 function buildShowcaseCardHtml(m, idx = 0) {
   return `
-    <a class="showcase-card ${m.courseId === 'macro' ? 'is-macro' : 'is-micro'}" href="${m.sublink}" style="--i:${Math.min(idx, 18)}">
+    <a class="showcase-card ${m.courseId === 'macro' ? 'is-macro' : 'is-micro'}" href="${escapeHtml(m.sublink)}" style="--i:${Math.min(idx, 18)}">
       <div class="sc-top">
         <div class="sc-brand">
           <div class="model-icon-badge" aria-hidden="true">${getModelIconSvg(m.simId)}</div>
-          <span class="sc-code">${m.shortCode}</span>
+          <span class="sc-code">${escapeHtml(m.shortCode)}</span>
         </div>
-        <span class="sc-unit-pill">${m.unitBadge}</span>
+        <span class="sc-unit-pill">${escapeHtml(m.unitBadge)}</span>
       </div>
       <div class="sc-mid">
-        <div class="sc-title">${m.title}</div>
+        <div class="sc-title">${escapeHtml(m.title)}</div>
         <div class="sc-meta">
           <span class="course-dot ${m.courseId === 'macro' ? 'macro' : ''}"></span>
-          <span>${m.topicsLabel}</span>
+          <span>${escapeHtml(m.topicsLabel)}</span>
         </div>
       </div>
       <div class="sc-divider"></div>
       <div class="sc-foot">
-        <span class="sc-cap">${m.capability}</span>
+        <span class="sc-cap">${escapeHtml(m.capability)}</span>
         <span class="sc-open-pill">Open →</span>
       </div>
     </a>
@@ -1541,6 +1569,200 @@ function tickHeroTypewriter() {
   }
 }
 
+/* ================================================================
+ * STATEFUL SHARE LINKS (UTF-8 BASE64URL DIFF ENCODER / VALIDATOR)
+ * ================================================================ */
+const elToast = document.getElementById('app-toast');
+let toastTimer = null;
+
+function showToast(message) {
+  if (!elToast) return;
+  elToast.textContent = message;
+  elToast.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    elToast.classList.add('hidden');
+    toastTimer = null;
+  }, 2200);
+}
+
+function encodeSharePayload(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeSharePayload(token) {
+  if (typeof token !== 'string' || !token || token.length > 10000 || !/^[A-Za-z0-9_-]+$/.test(token)) {
+    return null;
+  }
+  try {
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((token.length + 3) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeAxisScale(raw) {
+  const clean = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  for (const idxKey of ['0', '1', '2', '3']) {
+    if (!Object.prototype.hasOwnProperty.call(raw, idxKey)) continue;
+    const panel = raw[idxKey];
+    if (!panel || typeof panel !== 'object' || Array.isArray(panel)) continue;
+    const out = {};
+    for (const k of ['xMin', 'xMax', 'yMin', 'yMax']) {
+      if (typeof panel[k] === 'number' && Number.isFinite(panel[k])) out[k] = panel[k];
+    }
+    if (typeof out.xMin === 'number' && typeof out.xMax === 'number' && out.xMax <= out.xMin) {
+      delete out.xMin;
+      delete out.xMax;
+    }
+    if (typeof out.yMin === 'number' && typeof out.yMax === 'number' && out.yMax <= out.yMin) {
+      delete out.yMin;
+      delete out.yMax;
+    }
+    for (const k of ['tickStepX', 'tickStepY']) {
+      if (typeof panel[k] === 'number' && Number.isFinite(panel[k]) && panel[k] > 0) out[k] = panel[k];
+    }
+    if (typeof panel.showTicks === 'boolean') out.showTicks = panel.showTicks;
+    if (Object.keys(out).length) clean[Number(idxKey)] = out;
+  }
+  return clean;
+}
+
+function serializePaneDiff(pane) {
+  const sim = ALL_SIMS[pane.simId];
+  if (!sim) return {};
+  const entry = MODEL_DIRECTORY.find((m) => m.simId === pane.simId);
+  const { topic } = getTopicForPane(pane);
+  const baseState = { ...sim.defaultState, ...(topic.preset || {}) };
+  const baseLabels = sim.defaultLabels || {};
+  const out = {};
+
+  if (entry && (pane.courseId !== entry.courseId || pane.topicCode !== entry.topicCode)) {
+    out.c = pane.courseId;
+    out.tc = pane.topicCode;
+  }
+
+  const stDiff = {};
+  for (const k of Object.keys(sim.defaultState)) {
+    const val = pane.simState[k];
+    const baseVal = baseState[k];
+    if (Array.isArray(baseVal)) {
+      if (Array.isArray(val) && val.length === 2 && (val[0] !== baseVal[0] || val[1] !== baseVal[1])) {
+        stDiff[k] = [val[0], val[1]];
+      }
+    } else if (val !== baseVal) {
+      stDiff[k] = val;
+    }
+  }
+  if (Object.keys(stDiff).length) out.st = stDiff;
+
+  const lbDiff = {};
+  for (const k of Object.keys(baseLabels)) {
+    const val = pane.customLabels[k];
+    if (typeof val === 'string' && val !== baseLabels[k]) lbDiff[k] = val.slice(0, 80);
+  }
+  if (Object.keys(lbDiff).length) out.lb = lbDiff;
+
+  const cleanScale = sanitizeAxisScale(pane.axisScale);
+  if (Object.keys(cleanScale).length) out.sc = cleanScale;
+
+  return out;
+}
+
+function applySharePayloadToPane(pane, data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+  const sim = ALL_SIMS[pane.simId];
+  if (!sim) return;
+
+  if (typeof data.tc === 'string') {
+    const cId = (typeof data.c === 'string' && CURRICULUM[data.c]) ? data.c : pane.courseId;
+    const course = CURRICULUM[cId];
+    if (course) {
+      for (const u of course.units) {
+        const match = u.topics.find((t) => t.code === data.tc && t.sim === pane.simId);
+        if (match) {
+          pane.courseId = cId;
+          pane.unitId = u.id;
+          pane.topicCode = match.code;
+          pane.simState = { ...sim.defaultState, ...(match.preset || {}) };
+          break;
+        }
+      }
+    }
+  }
+
+  if (data.st && typeof data.st === 'object' && !Array.isArray(data.st)) {
+    const sliderBounds = new Map();
+    const selectAllowed = new Map();
+    for (const ctrl of (sim.controls || [])) {
+      if (ctrl.type === 'slider') sliderBounds.set(ctrl.key, [ctrl.min, ctrl.max]);
+      else if (ctrl.type === 'select' && Array.isArray(ctrl.options)) {
+        selectAllowed.set(ctrl.key, new Set(ctrl.options.map((o) => o.value)));
+      }
+    }
+    for (const [k, v] of Object.entries(data.st)) {
+      if (!Object.prototype.hasOwnProperty.call(sim.defaultState, k)) continue;
+      const defVal = sim.defaultState[k];
+      if (Array.isArray(defVal)) {
+        if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'number' && typeof v[1] === 'number' && Number.isFinite(v[0]) && Number.isFinite(v[1])) {
+          pane.simState[k] = [
+            Math.max(-1e6, Math.min(1e6, v[0])),
+            Math.max(-1e6, Math.min(1e6, v[1]))
+          ];
+        }
+        continue;
+      }
+      const expectedType = typeof defVal;
+      if (expectedType === 'number' && typeof v === 'number' && Number.isFinite(v)) {
+        const bounds = sliderBounds.get(k);
+        const minB = bounds ? bounds[0] : (k === 'equity' ? 0 : -1e6);
+        const maxB = bounds ? bounds[1] : 1e6;
+        pane.simState[k] = Math.max(minB, Math.min(maxB, v));
+      } else if (expectedType === 'boolean' && typeof v === 'boolean') {
+        pane.simState[k] = v;
+      } else if (expectedType === 'string' && typeof v === 'string') {
+        const allowed = selectAllowed.get(k);
+        if (allowed && !allowed.has(v)) continue;
+        pane.simState[k] = v.slice(0, 80);
+      }
+    }
+  }
+
+  if (data.lb && typeof data.lb === 'object' && !Array.isArray(data.lb)) {
+    for (const [k, v] of Object.entries(data.lb)) {
+      if (!Object.prototype.hasOwnProperty.call(sim.defaultLabels || {}, k)) continue;
+      if (typeof v === 'string') pane.customLabels[k] = v.slice(0, 80);
+    }
+  }
+
+  if (data.sc) {
+    pane.axisScale = sanitizeAxisScale(data.sc);
+  }
+}
+
+function buildShareableUrl() {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  if (!elHomeView.classList.contains('hidden')) return `${base}#home`;
+  if (state.mode === 'whiteboard') return `${base}#whiteboard`;
+  const payload = serializePaneDiff(state);
+  if (state.compareMode && state.paneB) {
+    payload.b = { id: state.paneB.simId, ...serializePaneDiff(state.paneB) };
+  }
+  if (!Object.keys(payload).length) {
+    return `${base}#model/${state.simId}`;
+  }
+  return `${base}#model/${state.simId}?s=${encodeSharePayload(payload)}`;
+}
+
 function showHome() {
   elHomeView.classList.remove('hidden');
   elWorkspaceView.classList.add('hidden');
@@ -1550,6 +1772,7 @@ function showHome() {
     b.classList.remove('active');
     b.setAttribute('aria-selected', 'false');
   });
+  updateDocumentTitle();
   renderHomeGrid();
   if (!heroTypeTimer && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     heroTypeTimer = setTimeout(() => {
@@ -1567,36 +1790,64 @@ function showWorkspace() {
 }
 
 function handleRoute() {
-  const hash = (window.location.hash || '#home').replace(/^#/, '');
-  if (!hash || hash === 'home') {
+  const rawHash = (window.location.hash || '#home').replace(/^#/, '');
+  const qIdx = rawHash.indexOf('?');
+  const routePath = qIdx >= 0 ? rawHash.slice(0, qIdx) : rawHash;
+  const queryStr = qIdx >= 0 ? rawHash.slice(qIdx + 1) : '';
+
+  if (!routePath || routePath === 'home') {
     showHome();
     return;
   }
-  if (hash === 'whiteboard') {
+  if (routePath === 'whiteboard') {
     showWorkspace();
     setWorkspaceMode('whiteboard');
     return;
   }
-  if (hash.startsWith('model/')) {
-    const simId = hash.slice('model/'.length);
+  if (routePath.startsWith('model/')) {
+    const simId = routePath.slice('model/'.length);
     const entry = MODEL_DIRECTORY.find((m) => m.simId === simId);
     if (entry) {
+      state.compareMode = false;
+      state.activePane = 'A';
+      syncCompareButtons();
       document.querySelectorAll('.course-tab').forEach((t) => {
         t.classList.toggle('active', t.dataset.course === entry.courseId);
       });
       showWorkspace();
       selectTopic(entry.courseId, entry.unitId, entry.topicCode, false);
+      if (queryStr) {
+        const token = new URLSearchParams(queryStr).get('s');
+        const decoded = decodeSharePayload(token);
+        if (decoded) {
+          applySharePayloadToPane(state, decoded);
+          if (decoded.b && typeof decoded.b === 'object' && typeof decoded.b.id === 'string' && ALL_SIMS[decoded.b.id]) {
+            state.paneB = createPaneStateForSim(decoded.b.id);
+            applySharePayloadToPane(state.paneB, decoded.b);
+            state.compareMode = true;
+            state.activePane = 'A';
+            syncCompareButtons();
+          }
+          updateSimBreadcrumb();
+          renderSidebar();
+          renderControlsPanel();
+          renderActiveSim();
+        }
+      }
       setWorkspaceMode('sim');
       return;
     }
   }
-  if (hash.startsWith('topic/')) {
-    const parts = hash.split('/');
+  if (routePath.startsWith('topic/')) {
+    const parts = routePath.split('/');
     const cId = parts[1];
     const tCode = parts[2];
     if (CURRICULUM[cId]) {
       for (const u of CURRICULUM[cId].units) {
         if (u.topics.some((t) => t.code === tCode)) {
+          state.compareMode = false;
+          state.activePane = 'A';
+          syncCompareButtons();
           document.querySelectorAll('.course-tab').forEach((t) => {
             t.classList.toggle('active', t.dataset.course === cId);
           });
@@ -1655,21 +1906,109 @@ document.getElementById('btn-carousel-next').addEventListener('click', () => {
   elCarouselViewport.scrollBy({ left: 268, behavior: 'smooth' });
 });
 
-// Copy direct shareable sub-link for active model
+// Copy stateful shareable link for active model / Compare Mode / whiteboard
 const btnCopyLink = document.getElementById('btn-copy-link');
 btnCopyLink.addEventListener('click', async () => {
-  const hashTarget = state.mode === 'whiteboard' ? '#whiteboard' : `#model/${state.simId}`;
-  const url = `${window.location.origin}${window.location.pathname}${hashTarget}`;
+  const url = buildShareableUrl();
+  const hasState = url.includes('?s=');
   const span = btnCopyLink.querySelector('span');
   try {
     await navigator.clipboard.writeText(url);
+    showToast(hasState ? 'Shareable graph link copied!' : 'Direct model link copied!');
     if (span) {
       span.textContent = 'Link Copied!';
-      setTimeout(() => { span.textContent = 'Copy Direct Model Link'; }, 1600);
+      setTimeout(() => { span.textContent = 'Copy Shareable Link'; }, 1600);
     }
   } catch {
-    window.prompt('Copy direct model link:', url);
+    window.prompt('Copy shareable link:', url);
   }
+});
+
+/* ================================================================
+ * INFO / LEGAL / PRO EARLY ACCESS MODAL
+ * ================================================================ */
+const elInfoModal = document.getElementById('info-modal');
+const elInfoModalTitle = document.getElementById('info-modal-title');
+const elInfoModalBody = document.getElementById('info-modal-body');
+
+const INFO_MODAL_CONTENT = {
+  pro: {
+    title: 'Econify Pro (Coming Soon)',
+    paragraphs: [
+      'All 26 interactive AP Microeconomics & AP Macroeconomics simulators, side-by-side comparison, PNG export, and the smart-board whiteboard are free to use.',
+      'Planned Econify Pro features for teachers and students:'
+    ],
+    bullets: [
+      'Cloud-saved lesson sets & custom FRQ graph packs',
+      'Interactive student practice mode with instant curve-shift checking',
+      'High-resolution SVG & transparent slide exports for worksheets and exams',
+      'Class assignment links with shareable teacher templates'
+    ],
+    footer: 'Want early access for your class or school? Use the Feedback link in the footer to get in touch.'
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    paragraphs: [
+      'Econify runs 100% locally in your browser as a static web application. We do not require an account, do not collect personal data, and do not track your graphs or whiteboard drawings on a server.',
+      'When you use Copy Shareable Link, your graph settings are encoded directly into the URL fragment (#model/...) on your own device and are never transmitted to Econify servers.',
+      'Standard web hosting access logs (such as IP address and browser user agent) may be retained by our hosting provider for security and reliability.'
+    ]
+  },
+  terms: {
+    title: 'Terms of Use',
+    paragraphs: [
+      'Econify is provided free of charge for educational, classroom, and self-study use. You are welcome to project Econify in class, share stateful graph links with students, and include exported PNG graphs in worksheets, slides, or study guides.',
+      'Econify is provided "as is" without warranties of any kind. Always verify exam-specific scoring rubrics against official College Board AP Course and Exam Descriptions.',
+      'AP® is a trademark registered by the College Board, which is not affiliated with, and does not endorse, Econify.'
+    ]
+  },
+  feedback: {
+    title: 'Feedback & Bug Reports',
+    paragraphs: [
+      'Found a graphing bug, want a new AP Economics scenario, or interested in Econify Pro for your school?',
+      'Share the model name (or paste a Copy Shareable Link URL from the Tools menu) along with a quick note on what you expected to see.'
+    ]
+  }
+};
+
+function openInfoModal(key) {
+  const cfg = INFO_MODAL_CONTENT[key];
+  if (!cfg || !elInfoModal || !elInfoModalTitle || !elInfoModalBody) return;
+  elInfoModalTitle.textContent = cfg.title;
+  elInfoModalBody.innerHTML = '';
+  (cfg.paragraphs || []).forEach((text) => {
+    const p = document.createElement('p');
+    p.textContent = text;
+    elInfoModalBody.appendChild(p);
+  });
+  if (cfg.bullets?.length) {
+    const ul = document.createElement('ul');
+    cfg.bullets.forEach((item) => {
+      const li = document.createElement('li');
+      li.textContent = item;
+      ul.appendChild(li);
+    });
+    elInfoModalBody.appendChild(ul);
+  }
+  if (cfg.footer) {
+    const p = document.createElement('p');
+    p.textContent = cfg.footer;
+    elInfoModalBody.appendChild(p);
+  }
+  elInfoModal.classList.remove('hidden');
+}
+
+function closeInfoModal() {
+  if (elInfoModal) elInfoModal.classList.add('hidden');
+}
+
+document.querySelectorAll('[data-info-modal]').forEach((btn) => {
+  btn.addEventListener('click', () => openInfoModal(btn.dataset.infoModal));
+});
+document.getElementById('btn-close-info-modal')?.addEventListener('click', closeInfoModal);
+document.getElementById('btn-ok-info-modal')?.addEventListener('click', closeInfoModal);
+elInfoModal?.addEventListener('click', (e) => {
+  if (e.target === elInfoModal) closeInfoModal();
 });
 
 // Listen for browser Back/Forward and direct model sub-link clicks
@@ -1759,7 +2098,7 @@ function initHomeGridTrail() {
     if (e.pointerType === 'touch') return;
     if (elHomeView.classList.contains('hidden')) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (e.target && e.target.closest('.home-hero-card, .home-showcase-card, .showcase-card, .home-search-box, input, button, a, h1, h2, p, span')) {
+    if (e.target && e.target.closest('.home-hero-card, .home-showcase-card, .home-footer, .showcase-card, .home-search-box, input, button, a, h1, h2, p, span')) {
       lastPt = null;
       return;
     }
@@ -1794,9 +2133,169 @@ function initHomeGridTrail() {
   window.addEventListener('resize', resize);
 }
 
+/* ================================================================
+ * FIRST-TIME ONBOARDING TUTORIAL & FREE / PRO PLACEHOLDER
+ * ================================================================ */
+const ONB_STORAGE_KEY = 'econify_onboarding_done_v1';
+const PLAN_STORAGE_KEY = 'econify_plan_choice_v1';
+
+const elOnboardingModal = document.getElementById('onboarding-modal');
+const elOnbStepBadge = document.getElementById('onb-step-badge');
+const elOnbTutorialStage = document.getElementById('onb-tutorial-stage');
+const elOnbPlanStage = document.getElementById('onb-plan-stage');
+const elOnbVisual = document.getElementById('onb-visual');
+const elOnbTitle = document.getElementById('onb-title');
+const elOnbDesc = document.getElementById('onb-desc');
+const elOnbTips = document.getElementById('onb-tips');
+const elOnbDots = document.getElementById('onb-dots');
+const elOnbProNotice = document.getElementById('onb-pro-notice');
+const btnOnbSkip = document.getElementById('btn-onb-skip');
+const btnOnbBack = document.getElementById('btn-onb-back');
+const btnOnbNext = document.getElementById('btn-onb-next');
+
+const ONB_STEPS = [
+  {
+    title: 'Welcome to Econify',
+    desc: 'Explore 26 interactive AP Microeconomics & Macroeconomics models built for live classrooms, smart boards, and exam review.',
+    visual: '<svg width="240" height="84" viewBox="0 0 240 84" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 10v62h192" stroke="#64748b" stroke-width="2.2"/><path d="M44 16 L170 66" stroke="#2563eb" stroke-width="3"/><path d="M44 66 L170 16" stroke="#dc2626" stroke-width="3"/><path d="M74 16 L200 66" stroke="#2563eb" stroke-width="2.5" stroke-dasharray="6 4"/><circle cx="122" cy="41" r="5" fill="#16a34a"/><path d="M108 32 L132 32" stroke="#16a34a" stroke-width="2.2"/></svg>',
+    tips: [
+      { head: 'Drag Curves & Points', body: 'Grab any curve or equilibrium dot directly with a mouse, finger, or smart-board pen.' },
+      { head: 'Pan & Scale Axes', body: 'Drag empty graph paper to pan, or open Axis Scaling to set exact min, max, and step values.' }
+    ]
+  },
+  {
+    title: 'Compare Graphs & Export PNGs',
+    desc: 'Teach linked macro and micro concepts side by side, edit any value directly in its box, and drop crisp graphs straight into slides.',
+    visual: '<svg width="240" height="84" viewBox="0 0 240 84" fill="none" stroke-linecap="round"><rect x="14" y="10" width="96" height="64" rx="8" stroke="#2563eb" stroke-width="2" fill="rgba(37,99,235,0.06)"/><path d="M28 22v40h68" stroke="#64748b" stroke-width="1.8"/><path d="M36 28 L88 56 M36 56 L88 28" stroke="#2563eb" stroke-width="2.2"/><rect x="130" y="10" width="96" height="64" rx="8" stroke="#0d9488" stroke-width="2" fill="rgba(13,148,136,0.06)"/><path d="M144 22v40h68" stroke="#64748b" stroke-width="1.8"/><path d="M154 26 Q166 54 206 58" stroke="#0d9488" stroke-width="2.4"/><line x1="178" y1="24" x2="178" y2="60" stroke="#0f172a" stroke-width="2"/></svg>',
+    tips: [
+      { head: 'Side-by-Side Compare', body: 'Click Compare in the top stage bar to pair any two models (like AD–AS + Phillips Curve).' },
+      { head: 'One-Click PNG Download', body: 'Export the full stage or an individual pane cleanly for worksheets, quizzes, and decks.' }
+    ]
+  },
+  {
+    title: 'Whiteboard & Shareable Graph Links',
+    desc: 'Draw right on top of any simulation, sketch from scratch on Econ Axes, or copy a link that preserves your exact curve shifts.',
+    visual: '<svg width="240" height="84" viewBox="0 0 240 84" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="12" width="124" height="60" rx="8" stroke="#0d9488" stroke-width="2" fill="rgba(13,148,136,0.06)"/><path d="M40 52 C56 26, 78 58, 96 34 C108 20, 122 42, 134 30" stroke="#9333ea" stroke-width="3"/><rect x="162" y="24" width="60" height="36" rx="18" stroke="#2563eb" stroke-width="2.2" fill="rgba(37,99,235,0.08)"/><path d="M180 42h24" stroke="#2563eb" stroke-width="2.4"/></svg>',
+    tips: [
+      { head: 'Annotate & Whiteboard', body: 'Use Annotate inside any model, or open the standalone Whiteboard from the top bar or home.' },
+      { head: 'Stateful Share Links', body: 'Tools → Copy Shareable Link encodes your shifts, labels, scales, and Compare Mode in the URL.' }
+    ]
+  }
+];
+
+let onbStepIndex = 0; // 0, 1, 2 = tutorial slides; 3 = Free vs. Pro screen
+
+function readStorage(key) {
+  try { return window.localStorage.getItem(key); } catch { return null; }
+}
+
+function writeStorage(key, val) {
+  try { window.localStorage.setItem(key, val); } catch { /* ignore private mode */ }
+}
+
+function renderOnboardingStep() {
+  const isPlanStep = onbStepIndex >= ONB_STEPS.length;
+  elOnbStepBadge.textContent = isPlanStep ? 'Final Step · Plans' : `Step ${onbStepIndex + 1} of ${ONB_STEPS.length + 1}`;
+  elOnbTutorialStage.classList.toggle('hidden', isPlanStep);
+  elOnbPlanStage.classList.toggle('hidden', !isPlanStep);
+  if (elOnbProNotice) elOnbProNotice.classList.add('hidden');
+
+  if (!isPlanStep) {
+    const s = ONB_STEPS[onbStepIndex];
+    elOnbVisual.innerHTML = s.visual;
+    elOnbTitle.textContent = s.title;
+    elOnbDesc.textContent = s.desc;
+    elOnbTips.innerHTML = '';
+    s.tips.forEach((tip) => {
+      const li = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = tip.head;
+      li.appendChild(strong);
+      li.appendChild(document.createTextNode(tip.body));
+      elOnbTips.appendChild(li);
+    });
+  }
+
+  // Progress dots
+  elOnbDots.innerHTML = '';
+  for (let i = 0; i <= ONB_STEPS.length; i++) {
+    const dot = document.createElement('span');
+    dot.className = `onb-dot ${i === onbStepIndex ? 'active' : ''}`;
+    elOnbDots.appendChild(dot);
+  }
+
+  btnOnbBack.classList.toggle('hidden', onbStepIndex === 0);
+  btnOnbSkip.classList.toggle('hidden', isPlanStep);
+  btnOnbNext.classList.toggle('hidden', isPlanStep);
+  if (!isPlanStep) {
+    btnOnbNext.textContent = onbStepIndex === ONB_STEPS.length - 1 ? 'See Plans →' : 'Next →';
+  }
+}
+
+function openOnboarding(startAtStep = 0) {
+  if (!elOnboardingModal) return;
+  onbStepIndex = Math.max(0, Math.min(ONB_STEPS.length, startAtStep));
+  renderOnboardingStep();
+  elOnboardingModal.classList.remove('hidden');
+}
+
+function closeOnboarding(markSeen = true) {
+  if (markSeen) writeStorage(ONB_STORAGE_KEY, '1');
+  if (elOnboardingModal) elOnboardingModal.classList.add('hidden');
+}
+
+btnOnbNext?.addEventListener('click', () => {
+  if (onbStepIndex < ONB_STEPS.length) {
+    onbStepIndex += 1;
+    renderOnboardingStep();
+  }
+});
+
+btnOnbBack?.addEventListener('click', () => {
+  if (onbStepIndex > 0) {
+    onbStepIndex -= 1;
+    renderOnboardingStep();
+  }
+});
+
+btnOnbSkip?.addEventListener('click', () => {
+  onbStepIndex = ONB_STEPS.length;
+  renderOnboardingStep();
+});
+
+document.getElementById('btn-close-onb')?.addEventListener('click', () => closeOnboarding(true));
+elOnboardingModal?.addEventListener('click', (e) => {
+  if (e.target === elOnboardingModal) closeOnboarding(true);
+});
+
+document.getElementById('btn-choose-free')?.addEventListener('click', () => {
+  writeStorage(PLAN_STORAGE_KEY, 'free');
+  closeOnboarding(true);
+  showToast('Welcome to Econify Free!');
+});
+
+document.getElementById('btn-choose-pro')?.addEventListener('click', () => {
+  writeStorage(PLAN_STORAGE_KEY, 'pro_preview');
+  writeStorage(ONB_STORAGE_KEY, '1');
+  if (elOnbProNotice) elOnbProNotice.classList.remove('hidden');
+});
+
+document.getElementById('btn-pro-continue-free')?.addEventListener('click', () => {
+  closeOnboarding(true);
+  showToast('You’re all set on Econify Free!');
+});
+
+document.getElementById('btn-open-tour')?.addEventListener('click', () => openOnboarding(0));
+document.getElementById('btn-open-plans')?.addEventListener('click', () => openOnboarding(ONB_STEPS.length));
+
 window.addEventListener('resize', () => whiteboard.resize());
 
 initHomeGridTrail();
 
 // Initialize via Hash Router (opens Homepage by default, or direct #model/<id> sub-link)
 handleRoute();
+
+// Show first-time onboarding once (skip auto-popup if landing directly on a shared ?s= graph link)
+if (!readStorage(ONB_STORAGE_KEY) && !window.location.hash.includes('?s=')) {
+  openOnboarding(0);
+}

@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Econify — Interactive AP Micro &amp; Macro Simulator</title>
+  <meta name="description" content="Interactive AP Microeconomics and AP Macroeconomics graph simulators with draggable curves, side-by-side comparison, axis scaling, PNG export, and a live teaching whiteboard." />
+  <meta name="theme-color" content="#2563eb" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Econify" />
+  <meta property="og:title" content="Econify — Interactive AP Micro &amp; Macro Simulator" />
+  <meta property="og:description" content="26 interactive AP Economics models with draggable curves, live equilibrium readouts, side-by-side graphs, and a smart-board-ready whiteboard." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Econify — Interactive AP Micro &amp; Macro Simulator" />
+  <meta name="twitter:description" content="Interactive AP Microeconomics &amp; Macroeconomics simulators with draggable curves, PNG exports, and a live teaching whiteboard." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="shortcut icon" href="favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
@@ -59,7 +68,7 @@
             </button>
             <button id="btn-copy-link" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              <span>Copy Direct Model Link</span>
+              <span>Copy Shareable Link</span>
             </button>
             <button id="btn-present" class="dropdown-item" role="menuitem">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -160,6 +169,22 @@
 
           <div id="home-models-grid" class="home-models-grid hidden"></div>
         </div>
+
+        <!-- Compact Launch Footer -->
+        <footer class="home-footer" aria-label="About Econify">
+          <p class="home-footer-disclaimer">AP&reg; is a trademark registered by the College Board, which is not affiliated with, and does not endorse, Econify.</p>
+          <nav class="home-footer-links" aria-label="Legal and feedback links">
+            <button type="button" class="footer-link-btn" id="btn-open-tour">Quick Tour</button>
+            <span class="footer-dot" aria-hidden="true">&middot;</span>
+            <button type="button" class="footer-link-btn" id="btn-open-plans">Free vs. Pro</button>
+            <span class="footer-dot" aria-hidden="true">&middot;</span>
+            <button type="button" class="footer-link-btn" data-info-modal="privacy">Privacy</button>
+            <span class="footer-dot" aria-hidden="true">&middot;</span>
+            <button type="button" class="footer-link-btn" data-info-modal="terms">Terms</button>
+            <span class="footer-dot" aria-hidden="true">&middot;</span>
+            <button type="button" class="footer-link-btn" data-info-modal="feedback">Feedback</button>
+          </nav>
+        </footer>
       </div>
     </section>
 
@@ -348,6 +373,96 @@
         <div id="cmd-search-results" class="cmd-results"></div>
       </div>
     </div>
+
+    <!-- Modal: Info / Legal / Pro Early Access -->
+    <div id="info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+      <div class="modal-card info-modal-card">
+        <div class="modal-header">
+          <h3 id="info-modal-title">About Econify</h3>
+          <button id="btn-close-info-modal" class="icon-btn" aria-label="Close">✕</button>
+        </div>
+        <div id="info-modal-body" class="info-modal-body"></div>
+        <div class="modal-footer">
+          <button id="btn-ok-info-modal" class="primary-btn" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: First-Time Onboarding Tutorial & Free/Pro Plan Picker -->
+    <div id="onboarding-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="onb-title">
+      <div class="modal-card onb-modal-card">
+        <div class="onb-top">
+          <div class="onb-brand-row">
+            <img src="favicon.svg" alt="" width="24" height="24" class="onb-logo" aria-hidden="true" />
+            <span id="onb-step-badge" class="onb-step-badge">Step 1 of 4</span>
+          </div>
+          <button id="btn-close-onb" class="icon-btn" type="button" aria-label="Close onboarding">✕</button>
+        </div>
+
+        <!-- Steps 1–3: Interactive Tutorial Slides -->
+        <div id="onb-tutorial-stage" class="onb-stage">
+          <div id="onb-visual" class="onb-visual" aria-hidden="true"></div>
+          <h2 id="onb-title" class="onb-title">Welcome to Econify</h2>
+          <p id="onb-desc" class="onb-desc"></p>
+          <ul id="onb-tips" class="onb-tips"></ul>
+        </div>
+
+        <!-- Step 4: Free vs. Premium (Pro) Placeholder Screen -->
+        <div id="onb-plan-stage" class="onb-stage hidden">
+          <div class="onb-plan-header">
+            <h2 class="onb-title">Choose Your Econify Plan</h2>
+            <p class="onb-desc">Start graphing immediately for free, or preview what’s coming in Econify Pro. Accounts &amp; billing are launching soon.</p>
+          </div>
+          <div class="plan-grid">
+            <div class="plan-card">
+              <div class="plan-head">
+                <span class="plan-name">Free</span>
+                <span class="plan-price">CA$0 <small>/ forever</small></span>
+              </div>
+              <p class="plan-tagline">Everything you need for AP Micro &amp; Macro class and exam prep.</p>
+              <ul class="plan-features">
+                <li>All 26 AP Micro &amp; Macro simulators</li>
+                <li>Draggable curves, axis scaling &amp; smart-board pen</li>
+                <li>Side-by-Side Compare &amp; PNG exports</li>
+                <li>Stateful share links &amp; live whiteboard</li>
+              </ul>
+              <button type="button" id="btn-choose-free" class="primary-btn plan-cta">Continue with Free</button>
+            </div>
+
+            <div class="plan-card is-pro">
+              <div class="plan-head">
+                <span class="plan-name">Econify Pro <span class="plan-pill">Coming Soon</span></span>
+                <span class="plan-price">TBD <small>/ placeholder</small></span>
+              </div>
+              <p class="plan-tagline">Built for AP teachers, departments, and guided student practice.</p>
+              <ul class="plan-features">
+                <li>Everything in Free, always synced to your account</li>
+                <li>Cloud-saved lesson decks &amp; custom FRQ packs</li>
+                <li>Interactive student curve-shift checking</li>
+                <li>High-res SVG &amp; transparent slide exports</li>
+              </ul>
+              <button type="button" id="btn-choose-pro" class="plan-pro-btn plan-cta">Preview Pro Plan</button>
+            </div>
+          </div>
+          <div id="onb-pro-notice" class="onb-pro-notice hidden">
+            <strong>Econify Pro accounts &amp; checkout aren’t live yet.</strong> Your interest is noted locally—you have full access to every simulator on the Free tier right now.
+            <button type="button" id="btn-pro-continue-free" class="mini-btn">Start Using Econify Free →</button>
+          </div>
+        </div>
+
+        <div class="onb-footer">
+          <div id="onb-dots" class="onb-dots" aria-hidden="true"></div>
+          <div class="onb-nav-btns">
+            <button type="button" id="btn-onb-skip" class="mini-btn">Skip to Plans</button>
+            <button type="button" id="btn-onb-back" class="mini-btn hidden">← Back</button>
+            <button type="button" id="btn-onb-next" class="primary-btn">Next →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
 
     <!-- Exit Presentation Floating Button -->
     <button id="btn-exit-present" class="exit-present-btn hidden">✕ Exit Presentation</button>
