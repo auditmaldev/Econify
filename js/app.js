@@ -1102,7 +1102,7 @@ function checkPracticeAnswer() {
   const prob = getActivePracticeProblem();
   if (!prob || typeof prob.check !== 'function') return;
   const result = prob.check(state.simState);
-  const pass = Boolean(result?.pass);
+  const pass = Boolean(result?.ok ?? result?.pass);
   state.practiceFeedback = {
     pass,
     feedback: result?.feedback || (pass ? 'Correct!' : 'Not quite — adjust the graph and try again.')
