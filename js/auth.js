@@ -471,3 +471,36 @@ export async function deleteSavedGraph(graphId) {
     method: 'DELETE'
   });
 }
+
+/* ================================================================
+ * AP PRACTICE MODE PROGRESS SYNC (PER-USER IN NEON POSTGRES)
+ * ================================================================ */
+export async function listPracticeProgress() {
+  if (!currentUser?.id || !isAuthConfigured()) return [];
+  const rows = await restRequest('/practice_progress?select=problem_id&limit=200');
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .map((r) => (typeof r?.problem_id === 'string' ? r.problem_id.trim() : ''))
+    .filter(Boolean);
+}
+
+export async function savePracticeProgress(problemIds) {
+  if (!currentUser?.id || !isAuthConfigured()) return false;
+  const list = Array.isArray(problemIds) ? problemIds : [problemIds];
+  const uniqueIds = [...new Set(
+    list
+      .map((id) => String(id || '').trim().slice(0, 60))
+      .filter(Boolean)
+  )];
+  if (!uniqueIds.length) return false;
+
+  await restRequest('/practice_progress', {
+    method: 'POST',
+    prefer: 'resolution=ignore-duplicates,return=minimal',
+    body: uniqueIds.map((problem_id) => ({
+      user_id: currentUser.id,
+      problem_id
+    }))
+  });
+  return true;
+}

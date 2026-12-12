@@ -18,7 +18,9 @@ import {
   markProfileOnboardingDone,
   listSavedGraphs,
   saveGraph,
-  deleteSavedGraph
+  deleteSavedGraph,
+  listPracticeProgress,
+  savePracticeProgress
 } from './auth.js';
 
 const ALL_SIMS = { ...MICRO_SIMS, ...MACRO_SIMS };
@@ -955,12 +957,51 @@ function getPracticeDoneSet() {
   }
 }
 
+let lastSyncedPracticeUserId = null;
+
+function savePracticeDoneSetLocal(doneSet) {
+  try {
+    window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify([...doneSet]));
+  } catch { /* ignore private mode */ }
+}
+
 function markPracticeDone(problemId) {
   const done = getPracticeDoneSet();
   done.add(problemId);
+  savePracticeDoneSetLocal(done);
+  if (getAuthState().signedIn) {
+    savePracticeProgress(problemId).catch(() => { /* non-blocking cloud sync */ });
+  }
+}
+
+async function syncPracticeProgressForUser(authState) {
+  const userId = authState?.signedIn ? authState.user?.id : null;
+  if (!userId) {
+    lastSyncedPracticeUserId = null;
+    return;
+  }
+  if (userId === lastSyncedPracticeUserId) return;
+  lastSyncedPracticeUserId = userId;
+
   try {
-    window.localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify([...done]));
-  } catch { /* ignore private mode */ }
+    const remoteIds = await listPracticeProgress();
+    const remoteSet = new Set(remoteIds);
+    const localSet = getPracticeDoneSet();
+    const merged = new Set([...localSet, ...remoteSet]);
+    const missingRemote = [...localSet].filter((id) => !remoteSet.has(id));
+
+    if (missingRemote.length) {
+      await savePracticeProgress(missingRemote);
+    }
+    if (merged.size !== localSet.size) {
+      savePracticeDoneSetLocal(merged);
+      if (elTree && elTree.children.length) renderSidebar();
+      if (state.mode === 'practice') renderPracticeBar();
+    }
+  } catch {
+    // Allow retry on next auth event if schema cache or network wasn't ready
+    lastSyncedPracticeUserId = null;
+  }
 }
 
 function getUnitPracticeStats(unitId) {
@@ -3362,7 +3403,10 @@ elSaveGraphForm?.addEventListener('submit', async (e) => {
   }
 });
 
-onAuthChange(renderAccountUI);
+onAuthChange((authState) => {
+  renderAccountUI(authState);
+  syncPracticeProgressForUser(authState);
+});
 
 window.addEventListener('resize', () => whiteboard.resize());
 

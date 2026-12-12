@@ -119,7 +119,39 @@ create policy "saved_graphs_delete_own"
   to authenticated
   using (auth.user_id() = user_id);
 
--- Ensure the Data API authenticated role can use both tables
+-- 3. AP Practice Mode Progress table (1 row per solved problem per user)
+create table if not exists public.practice_progress (
+  user_id text not null default (auth.user_id()),
+  problem_id text not null check (char_length(trim(problem_id)) between 1 and 60),
+  solved_at timestamptz not null default now(),
+  primary key (user_id, problem_id)
+);
+
+alter table public.practice_progress enable row level security;
+
+drop policy if exists "practice_progress_select_own" on public.practice_progress;
+create policy "practice_progress_select_own"
+  on public.practice_progress
+  for select
+  to authenticated
+  using (auth.user_id() = user_id);
+
+drop policy if exists "practice_progress_insert_own" on public.practice_progress;
+create policy "practice_progress_insert_own"
+  on public.practice_progress
+  for insert
+  to authenticated
+  with check (auth.user_id() = user_id);
+
+drop policy if exists "practice_progress_delete_own" on public.practice_progress;
+create policy "practice_progress_delete_own"
+  on public.practice_progress
+  for delete
+  to authenticated
+  using (auth.user_id() = user_id);
+
+-- Ensure the Data API authenticated role can use all tables
 grant usage on schema public to authenticated;
 grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.saved_graphs to authenticated;
+grant select, insert, delete on public.practice_progress to authenticated;
